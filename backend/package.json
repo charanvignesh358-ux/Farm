@@ -1,0 +1,22 @@
+{
+  "name": "farmxt-supabase-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "test": "node --test test/validation.test.js",
+    "check": "node --check src/server.js && node --check src/app.js && node --check src/lib/validation.js && node --check src/routes/orders.js && node --check src/routes/listings.js && node --check src/routes/admin.js && node --check src/routes/reports.js && node --check src/routes/favorites.js && node --check src/routes/requirements.js && node --check src/routes/payments.js && node --check src/routes/community.js && node --check src/routes/transportation.js && node --check src/routes/free.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "multer": "^2.0.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

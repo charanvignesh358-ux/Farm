@@ -1,0 +1,330 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>FarmXT Revenue Model</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="page-revenue_model">
+
+<header>
+    <div class="logo">
+        <img src="logo.jpg" alt="FarmXT Logo">
+        <span>FarmXT</span>
+    </div>
+
+    <nav>
+        <a href="final.html">Home</a>
+        <a href="admin_dashboard.html">Admin Dashboard</a>
+    </nav>
+</header>
+
+<main class="container revenue-container">
+    <section class="card">
+        <h1>💰 FarmXT Revenue Model</h1>
+        <p>Record and manage revenue entries for the FarmXT platform.</p>
+
+        <form id="revenueForm">
+            <label for="revenueType">Select Revenue Source:</label>
+
+            <select id="revenueType" required>
+                <option value="Advertisements">Advertisements</option>
+                <option value="Subscriptions">Subscriptions</option>
+                <option value="Transport Charges">Transport Charges</option>
+                <option value="Logistics Services">Logistics Services</option>
+            </select>
+
+            <label for="amount">Revenue Amount (₹):</label>
+
+            <input
+                type="number"
+                id="amount"
+                min="0.01"
+                max="1000000000"
+                step="0.01"
+                placeholder="Enter amount"
+                required
+            >
+
+            <label for="notes">Additional Notes (optional):</label>
+
+            <textarea
+                id="notes"
+                rows="3"
+                maxlength="500"
+                placeholder="Enter details about this revenue entry"
+            ></textarea>
+
+            <button type="submit">Save Revenue Entry</button>
+            <button type="reset" class="secondary-button">Clear Form</button>
+        </form>
+
+        <div id="message" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="card">
+        <h2>📊 Revenue Summary</h2>
+
+        <p>
+            Total recorded revenue:
+            <strong id="totalRevenue">₹0.00</strong>
+        </p>
+
+        <div id="sourceSummary"></div>
+    </section>
+
+    <section class="card">
+        <h2>📋 Revenue History</h2>
+
+        <div id="revenueHistory"></div>
+
+        <button type="button" id="clearHistory" class="secondary-button">
+            Clear All Revenue Records
+        </button>
+    </section>
+</main>
+
+<footer>
+    © 2026 FarmXT | Empowering Farmers
+</footer>
+
+<script>
+(function () {
+    "use strict";
+
+    const STORAGE_KEY = "farmxtRevenueRecords";
+
+    const descriptions = {
+        "Advertisements":
+            "Revenue associated with advertisements displayed on the FarmXT platform.",
+        "Subscriptions":
+            "Revenue associated with platform subscription plans.",
+        "Transport Charges":
+            "Revenue associated with transportation services.",
+        "Logistics Services":
+            "Revenue associated with logistics and delivery services."
+    };
+
+    const form = document.getElementById("revenueForm");
+    const revenueTypeInput = document.getElementById("revenueType");
+    const amountInput = document.getElementById("amount");
+    const notesInput = document.getElementById("notes");
+    const message = document.getElementById("message");
+    const totalRevenue = document.getElementById("totalRevenue");
+    const sourceSummary = document.getElementById("sourceSummary");
+    const revenueHistory = document.getElementById("revenueHistory");
+    const clearHistoryButton = document.getElementById("clearHistory");
+
+    function getRecords() {
+        try {
+            const records = JSON.parse(
+                localStorage.getItem(STORAGE_KEY) || "[]"
+            );
+
+            return Array.isArray(records) ? records : [];
+        } catch (error) {
+            return [];
+        }
+    }
+
+    function saveRecords(records) {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+            return true;
+        } catch (error) {
+            message.textContent =
+                "Unable to save records. Browser storage may be unavailable or full.";
+            return false;
+        }
+    }
+
+    function formatCurrency(amount) {
+        return Number(amount).toLocaleString("en-IN", {
+            style: "currency",
+            currency: "INR",
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+    }
+
+    function createElement(tag, text, className) {
+        const element = document.createElement(tag);
+
+        if (text !== undefined) {
+            element.textContent = text;
+        }
+
+        if (className) {
+            element.className = className;
+        }
+
+        return element;
+    }
+
+    function renderSummary(records) {
+        const total = records.reduce(function (sum, record) {
+            return sum + Number(record.amount || 0);
+        }, 0);
+
+        totalRevenue.textContent = formatCurrency(total);
+        sourceSummary.replaceChildren();
+
+        const totalsBySource = {};
+
+        records.forEach(function (record) {
+            totalsBySource[record.source] =
+                (totalsBySource[record.source] || 0) +
+                Number(record.amount || 0);
+        });
+
+        const sources = Object.keys(totalsBySource);
+
+        if (sources.length === 0) {
+            sourceSummary.appendChild(
+                createElement("p", "No revenue entries recorded yet.")
+            );
+            return;
+        }
+
+        sources.sort().forEach(function (source) {
+            const row = createElement("p");
+            row.appendChild(createElement("strong", source + ": "));
+            row.appendChild(
+                document.createTextNode(
+                    formatCurrency(totalsBySource[source])
+                )
+            );
+            sourceSummary.appendChild(row);
+        });
+    }
+
+    function renderHistory() {
+        const records = getRecords();
+
+        revenueHistory.replaceChildren();
+        renderSummary(records);
+
+        if (records.length === 0) {
+            revenueHistory.appendChild(
+                createElement("p", "No revenue records have been saved yet.")
+            );
+            return;
+        }
+
+        records.slice().reverse().forEach(function (record) {
+            const entry = createElement("article", undefined, "revenue-entry");
+            const date = new Date(record.createdAt);
+            const dateText = isNaN(date.getTime())
+                ? "Date unavailable"
+                : date.toLocaleString("en-IN");
+
+            entry.appendChild(createElement("h3", record.source));
+            entry.appendChild(createElement("p", "Amount: " + formatCurrency(record.amount)));
+            entry.appendChild(createElement("p", "Date: " + dateText));
+            entry.appendChild(
+                createElement(
+                    "p",
+                    descriptions[record.source] || "Revenue entry."
+                )
+            );
+
+            if (record.notes) {
+                entry.appendChild(
+                    createElement("p", "Notes: " + record.notes)
+                );
+            }
+
+            const deleteButton = createElement(
+                "button",
+                "Delete Entry",
+                "secondary-button"
+            );
+
+            deleteButton.type = "button";
+
+            deleteButton.addEventListener("click", function () {
+                const updatedRecords = getRecords().filter(function (item) {
+                    return item.id !== record.id;
+                });
+
+                if (saveRecords(updatedRecords)) {
+                    message.textContent = "Revenue entry deleted.";
+                    renderHistory();
+                }
+            });
+
+            entry.appendChild(deleteButton);
+            revenueHistory.appendChild(entry);
+        });
+    }
+
+    form.addEventListener("submit", function (event) {
+        event.preventDefault();
+
+        const source = revenueTypeInput.value;
+        const amount = Number(amountInput.value);
+        const notes = notesInput.value.trim();
+
+        if (
+            !Object.prototype.hasOwnProperty.call(descriptions, source) ||
+            amountInput.value.trim() === "" ||
+            !Number.isFinite(amount) ||
+            amount <= 0 ||
+            amount > 1000000000
+        ) {
+            message.textContent = "Please enter a valid revenue source and amount.";
+            return;
+        }
+
+        const records = getRecords();
+
+        records.push({
+            id: "REV_" + Date.now() + "_" +
+                Math.random().toString(36).slice(2, 8),
+            source: source,
+            amount: amount,
+            notes: notes,
+            createdAt: new Date().toISOString()
+        });
+
+        if (saveRecords(records)) {
+            message.textContent = "Revenue entry saved successfully.";
+            form.reset();
+            renderHistory();
+        }
+    });
+
+    form.addEventListener("reset", function () {
+        message.textContent = "";
+    });
+
+    clearHistoryButton.addEventListener("click", function () {
+        const records = getRecords();
+
+        if (records.length === 0) {
+            message.textContent = "There are no revenue records to clear.";
+            return;
+        }
+
+        if (!confirm("Delete all revenue records saved in this browser?")) {
+            return;
+        }
+
+        if (saveRecords([])) {
+            message.textContent = "All revenue records have been cleared.";
+            renderHistory();
+        }
+    });
+
+    renderHistory();
+})();
+</script>
+<script src="chatbot.js"></script>
+</body>
+</html>

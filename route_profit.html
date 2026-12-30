@@ -1,0 +1,515 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>FarmXT | Route Cost Profit Calculator</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="page-route_profit">
+
+<header>
+    <div class="logo">
+        <img src="logo.jpg" alt="FarmXT Logo">
+        <span>FarmXT</span>
+    </div>
+
+    <nav>
+        <a href="final.html">Home</a>
+        <a href="market_place.html">Marketplace</a>
+        <a href="profit_calculation_system.html">Profit</a>
+        <a href="contact.html">Contact</a>
+    </nav>
+</header>
+
+<main class="container route-profit-container">
+    <section class="card route-profit-card">
+        <h2>🚚 Route Cost Profit Calculator</h2>
+        <p>Calculate your expected income, transportation expenses, and net profit.</p>
+
+        <form id="profitForm">
+            <label for="production">Production Cost (₹)</label>
+            <input
+                type="number"
+                id="production"
+                min="0"
+                max="100000000"
+                step="0.01"
+                placeholder="Enter total production cost"
+                required
+            >
+
+            <label for="route">Route / Transportation Cost (₹)</label>
+            <input
+                type="number"
+                id="route"
+                min="0"
+                max="100000000"
+                step="0.01"
+                placeholder="Enter transportation cost"
+                required
+            >
+
+            <label for="price">Selling Price per Kg (₹)</label>
+            <input
+                type="number"
+                id="price"
+                min="0.01"
+                max="1000000"
+                step="0.01"
+                placeholder="Enter selling price per kg"
+                required
+            >
+
+            <label for="qty">Quantity (Kg)</label>
+            <input
+                type="number"
+                id="qty"
+                min="0.01"
+                max="100000000"
+                step="0.01"
+                placeholder="Enter quantity in kilograms"
+                required
+            >
+
+            <button type="submit">Calculate Profit</button>
+            <button type="reset" class="secondary-button">Clear Form</button>
+        </form>
+
+        <div class="result" id="result" aria-live="polite">
+            <p>Your calculation result will appear here.</p>
+        </div>
+
+        <div class="profit-actions">
+            <button type="button" id="saveCalculation" disabled>
+                Save Calculation
+            </button>
+        </div>
+    </section>
+
+    <section class="card route-history-card">
+        <h2>📊 Previous Calculations</h2>
+        <p>View the calculations saved in this browser for your account.</p>
+
+        <div id="historyMessage" role="status"></div>
+        <div id="calculationHistory"></div>
+
+        <button type="button" id="clearHistory" class="secondary-button">
+            Clear My Calculation History
+        </button>
+    </section>
+</main>
+
+<footer>
+    © 2026 FarmXT | Empowering Farmers
+</footer>
+
+<script>
+(function () {
+    "use strict";
+
+    const STORAGE_KEY = "farmxtProfitCalculations";
+    const FORM_KEY = "farmxtProfitCalculatorDraft";
+
+    const form = document.getElementById("profitForm");
+    const result = document.getElementById("result");
+    const saveButton = document.getElementById("saveCalculation");
+    const historyContainer = document.getElementById("calculationHistory");
+    const historyMessage = document.getElementById("historyMessage");
+    const clearHistoryButton = document.getElementById("clearHistory");
+
+    let latestCalculation = null;
+
+    function getCurrentFarmer() {
+        try {
+            const farmer = JSON.parse(
+                localStorage.getItem("currentFarmer") || "null"
+            );
+
+            if (!farmer || !farmer.id) {
+                return null;
+            }
+
+            return farmer;
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function getFarmerId() {
+        const farmer = getCurrentFarmer();
+        return farmer ? String(farmer.id) : null;
+    }
+
+    function getStoredCalculations() {
+        try {
+            const stored = JSON.parse(
+                localStorage.getItem(STORAGE_KEY) || "[]"
+            );
+
+            return Array.isArray(stored) ? stored : [];
+        } catch (error) {
+            return [];
+        }
+    }
+
+    function saveStoredCalculations(calculations) {
+        try {
+            localStorage.setItem(
+                STORAGE_KEY,
+                JSON.stringify(calculations)
+            );
+            return true;
+        } catch (error) {
+            alert("Unable to save data. Your browser storage may be full or disabled.");
+            return false;
+        }
+    }
+
+    function formatCurrency(value) {
+        return Number(value).toLocaleString("en-IN", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+    }
+
+    function createElement(tag, className, text) {
+        const element = document.createElement(tag);
+
+        if (className) {
+            element.className = className;
+        }
+
+        if (text !== undefined) {
+            element.textContent = text;
+        }
+
+        return element;
+    }
+
+    function clearDraft() {
+        try {
+            localStorage.removeItem(FORM_KEY);
+        } catch (error) {
+            // The calculation can still work if draft storage is unavailable.
+        }
+    }
+
+    function saveDraft() {
+        const draft = {
+            production: document.getElementById("production").value,
+            route: document.getElementById("route").value,
+            price: document.getElementById("price").value,
+            qty: document.getElementById("qty").value
+        };
+
+        try {
+            localStorage.setItem(FORM_KEY, JSON.stringify(draft));
+        } catch (error) {
+            // Draft saving is optional.
+        }
+    }
+
+    function restoreDraft() {
+        try {
+            const draft = JSON.parse(
+                localStorage.getItem(FORM_KEY) || "null"
+            );
+
+            if (!draft) return;
+
+            ["production", "route", "price", "qty"].forEach(function (id) {
+                const field = document.getElementById(id);
+
+                if (typeof draft[id] === "string") {
+                    field.value = draft[id];
+                }
+            });
+        } catch (error) {
+            clearDraft();
+        }
+    }
+
+    function displayCalculation(calculation) {
+        result.replaceChildren();
+
+        const heading = createElement("h3", "", "📊 Calculation Result");
+        const income = createElement(
+            "p",
+            "",
+            "💰 Total Income: ₹" + formatCurrency(calculation.income)
+        );
+        const production = createElement(
+            "p",
+            "",
+            "🏭 Production Cost: ₹" + formatCurrency(calculation.productionCost)
+        );
+        const route = createElement(
+            "p",
+            "",
+            "🚚 Route Cost: ₹" + formatCurrency(calculation.routeCost)
+        );
+        const totalCost = createElement(
+            "p",
+            "",
+            "📦 Total Cost: ₹" + formatCurrency(calculation.totalCost)
+        );
+        const profit = createElement(
+            "h2",
+            calculation.profit >= 0 ? "profit-positive" : "profit-negative",
+            (calculation.profit >= 0 ? "✅ Net Profit: ₹" : "❌ Net Loss: ₹") +
+                formatCurrency(Math.abs(calculation.profit))
+        );
+
+        const margin = calculation.income > 0
+            ? (calculation.profit / calculation.income) * 100
+            : null;
+
+        const marginText = margin === null
+            ? "Profit Margin: Not available because income is zero."
+            : "Profit Margin: " + margin.toFixed(2) + "%";
+
+        result.append(
+            heading,
+            income,
+            production,
+            route,
+            totalCost,
+            document.createElement("hr"),
+            profit,
+            createElement("p", "", marginText)
+        );
+    }
+
+    function renderHistory() {
+        historyContainer.replaceChildren();
+
+        const farmerId = getFarmerId();
+
+        if (!farmerId) {
+            historyMessage.textContent =
+                "Log in with your farmer account to save and view account-specific calculations.";
+            clearHistoryButton.disabled = true;
+            return;
+        }
+
+        clearHistoryButton.disabled = false;
+        historyMessage.textContent = "";
+
+        const history = getStoredCalculations()
+            .filter(function (item) {
+                return String(item.farmerId) === farmerId;
+            })
+            .sort(function (a, b) {
+                return new Date(b.createdAt) - new Date(a.createdAt);
+            });
+
+        if (history.length === 0) {
+            historyMessage.textContent =
+                "No saved calculations yet. Calculate your profit and select Save Calculation.";
+            return;
+        }
+
+        history.forEach(function (item) {
+            const entry = createElement("article", "profit-history-entry");
+
+            const date = new Date(item.createdAt);
+            const dateText = isNaN(date.getTime())
+                ? "Date unavailable"
+                : date.toLocaleString("en-IN");
+
+            entry.appendChild(createElement("h3", "", dateText));
+            entry.appendChild(createElement(
+                "p",
+                "",
+                "Quantity: " + item.quantityKg + " kg"
+            ));
+            entry.appendChild(createElement(
+                "p",
+                "",
+                "Selling price: ₹" + formatCurrency(item.pricePerKg) + " per kg"
+            ));
+            entry.appendChild(createElement(
+                "p",
+                "",
+                "Income: ₹" + formatCurrency(item.income)
+            ));
+            entry.appendChild(createElement(
+                "p",
+                "",
+                "Total cost: ₹" + formatCurrency(item.totalCost)
+            ));
+            entry.appendChild(createElement(
+                "p",
+                item.profit >= 0 ? "profit-positive" : "profit-negative",
+                (item.profit >= 0 ? "Net Profit: ₹" : "Net Loss: ₹") +
+                    formatCurrency(Math.abs(item.profit))
+            ));
+
+            const deleteButton = createElement(
+                "button",
+                "secondary-button",
+                "Delete"
+            );
+
+            deleteButton.type = "button";
+            deleteButton.addEventListener("click", function () {
+                const remaining = getStoredCalculations().filter(function (record) {
+                    return !(
+                        record.id === item.id &&
+                        String(record.farmerId) === farmerId
+                    );
+                });
+
+                if (saveStoredCalculations(remaining)) {
+                    renderHistory();
+                }
+            });
+
+            entry.appendChild(deleteButton);
+            historyContainer.appendChild(entry);
+        });
+    }
+
+    form.addEventListener("submit", function (event) {
+        event.preventDefault();
+
+        const productionField = document.getElementById("production");
+        const routeField = document.getElementById("route");
+        const priceField = document.getElementById("price");
+        const quantityField = document.getElementById("qty");
+
+        const productionCost = Number(productionField.value);
+        const routeCost = Number(routeField.value);
+        const pricePerKg = Number(priceField.value);
+        const quantityKg = Number(quantityField.value);
+
+        const fields = [
+            { field: productionField, value: productionCost, allowZero: true },
+            { field: routeField, value: routeCost, allowZero: true },
+            { field: priceField, value: pricePerKg, allowZero: false },
+            { field: quantityField, value: quantityKg, allowZero: false }
+        ];
+
+        for (const item of fields) {
+            if (
+                item.field.value.trim() === "" ||
+                !Number.isFinite(item.value) ||
+                item.value < 0 ||
+                (!item.allowZero && item.value <= 0)
+            ) {
+                alert("Enter valid costs, selling price, and quantity. Costs may be zero; price and quantity must be greater than zero.");
+                item.field.focus();
+                return;
+            }
+        }
+
+        const income = pricePerKg * quantityKg;
+        const totalCost = productionCost + routeCost;
+        const profit = income - totalCost;
+
+        if (![income, totalCost, profit].every(Number.isFinite)) {
+            alert("These values are too large to calculate. Please enter smaller values.");
+            return;
+        }
+
+        latestCalculation = {
+            id: "PROFIT_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8),
+            farmerId: getFarmerId(),
+            productionCost: productionCost,
+            routeCost: routeCost,
+            pricePerKg: pricePerKg,
+            quantityKg: quantityKg,
+            income: income,
+            totalCost: totalCost,
+            profit: profit,
+            createdAt: new Date().toISOString()
+        };
+
+        displayCalculation(latestCalculation);
+        saveButton.disabled = false;
+        saveDraft();
+    });
+
+    saveButton.addEventListener("click", function () {
+        const farmerId = getFarmerId();
+
+        if (!farmerId) {
+            alert("Please log in to your FarmXT farmer account before saving a calculation.");
+            return;
+        }
+
+        if (!latestCalculation) {
+            alert("Calculate your profit before saving.");
+            return;
+        }
+
+        const record = {
+            ...latestCalculation,
+            farmerId: farmerId
+        };
+
+        const history = getStoredCalculations();
+
+        history.push(record);
+
+        if (saveStoredCalculations(history)) {
+            alert("Your profit calculation has been saved.");
+            renderHistory();
+            saveButton.disabled = true;
+        }
+    });
+
+    form.addEventListener("input", function () {
+        latestCalculation = null;
+        saveButton.disabled = true;
+        saveDraft();
+    });
+
+    form.addEventListener("reset", function () {
+        latestCalculation = null;
+        saveButton.disabled = true;
+
+        setTimeout(function () {
+            clearDraft();
+            result.replaceChildren(
+                createElement("p", "", "Your calculation result will appear here.")
+            );
+        }, 0);
+    });
+
+    clearHistoryButton.addEventListener("click", function () {
+        const farmerId = getFarmerId();
+
+        if (!farmerId) {
+            alert("Please log in to your farmer account.");
+            return;
+        }
+
+        const confirmed = confirm(
+            "Delete all saved profit calculations for your account in this browser?"
+        );
+
+        if (!confirmed) return;
+
+        const remaining = getStoredCalculations().filter(function (item) {
+            return String(item.farmerId) !== farmerId;
+        });
+
+        if (saveStoredCalculations(remaining)) {
+            renderHistory();
+        }
+    });
+
+    restoreDraft();
+    renderHistory();
+})();
+</script>
+<script src="chatbot.js"></script>
+</body>
+</html>

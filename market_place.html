@@ -1,0 +1,927 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>FarmXT Marketplace</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="page-market_place">
+
+<!-- NAVBAR -->
+<header class="navbar">
+    <div class="logo-section">
+        <img src="logo.jpg" class="logo" alt="FarmXT Logo">
+        <h2>FarmXT</h2>
+    </div>
+
+    <div class="search-box">
+        <input
+            type="search"
+            id="searchInput"
+            placeholder="🔍 Search products..."
+            aria-label="Search products"
+        >
+    </div>
+
+    <div class="nav-icons">
+        <a href="#" id="notificationLink">🔔 Notifications</a>
+        <a href="favorites.html">❤️ Favorites</a>
+        <a href="final.html" class="logout" id="logoutLink">Logout</a>
+    </div>
+</header>
+
+<!-- HERO SECTION -->
+<section class="hero">
+    <div class="hero-text">
+        <h1>Fresh From Farmers,<br>Direct To You</h1>
+
+        <p>
+            Buy fresh fruits, vegetables and grains directly
+            from farmers at fair prices.
+        </p>
+
+        <a href="#products" class="hero-btn">Explore Products</a>
+    </div>
+
+    <div class="hero-image">
+        <img src="farmer.jpeg" alt="Farmer" onerror="this.style.display='none'">
+    </div>
+</section>
+
+<!-- PRODUCTS -->
+<section class="products" id="products">
+    <h2>Available Products</h2>
+
+    <p id="productCount" aria-live="polite"></p>
+
+    <div class="product-container" id="productContainer">
+        <p>Loading products...</p>
+    </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="footer">
+    <div class="footer-container">
+
+        <div class="footer-box">
+            <h3>🌾 FarmXT</h3>
+            <p>
+                Connecting farmers directly with consumers,
+                retailers and businesses for better opportunities.
+            </p>
+        </div>
+
+        <div class="footer-box">
+            <h3>Quick Links</h3>
+            <a href="final.html">Home</a>
+            <a href="market_place.html">Marketplace</a>
+            <a href="community_network.html">Community Network</a>
+            <a href="contact.html">Contact</a>
+        </div>
+
+        <div class="footer-box">
+            <h3>Marketplace</h3>
+            <p>Explore available farmer listings.</p>
+            <p>Check current product offers.</p>
+            <p>Save your favorite products and farmers.</p>
+        </div>
+
+        <div class="footer-box">
+            <h3>Follow Us</h3>
+            <p>Facebook</p>
+            <p>Instagram</p>
+            <p>LinkedIn</p>
+            <p>YouTube</p>
+        </div>
+
+    </div>
+
+    <hr>
+
+    <p class="copyright">
+        © <span id="currentYear"></span> FarmXT. All Rights Reserved.
+    </p>
+</footer>
+
+<script>
+"use strict";
+
+/* ==========================================
+   FARMXT MARKETPLACE
+   Products and offers use localStorage.
+========================================== */
+
+const PRODUCT_STORAGE_KEYS = [
+    "farmxtCrops",
+    "crops",
+    "farmxtProducts",
+    "products"
+];
+
+const OFFER_STORAGE_KEY = "farmxtOffers";
+
+const ORDER_STATUS_OPTIONS = [
+    "Pending",
+    "Processing",
+    "Shipped",
+    "Delivered",
+    "Cancelled"
+];
+
+const productContainer =
+    document.getElementById("productContainer");
+
+const searchInput =
+    document.getElementById("searchInput");
+
+const productCount =
+    document.getElementById("productCount");
+
+let crops = [];
+let offers = [];
+let productStorageKey = "farmxtCrops";
+
+
+document.getElementById("currentYear").textContent =
+    new Date().getFullYear();
+
+
+/* ==========================================
+   SAFE HTML OUTPUT
+========================================== */
+
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, function (character) {
+        const entities = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        };
+
+        return entities[character];
+    });
+}
+
+
+/* ==========================================
+   READ AN ARRAY FROM LOCALSTORAGE
+========================================== */
+
+function readArrayFromStorage(key) {
+    try {
+        const stored = localStorage.getItem(key);
+
+        if (stored === null) {
+            return null;
+        }
+
+        const parsed = JSON.parse(stored);
+
+        return Array.isArray(parsed) ? parsed : null;
+    } catch (error) {
+        console.error("Unable to read " + key + ":", error);
+        return null;
+    }
+}
+
+
+/* ==========================================
+   LOAD PRODUCTS
+   Prefer the first non-empty supported key.
+   If all are empty, use the first valid array.
+========================================== */
+
+function loadCrops() {
+    let firstValidArray = null;
+    let firstValidKey = null;
+
+    for (const key of PRODUCT_STORAGE_KEYS) {
+        const data = readArrayFromStorage(key);
+
+        if (data === null) {
+            continue;
+        }
+
+        if (firstValidArray === null) {
+            firstValidArray = data;
+            firstValidKey = key;
+        }
+
+        if (data.length > 0) {
+            crops = data;
+            productStorageKey = key;
+            return;
+        }
+    }
+
+    crops = firstValidArray || [];
+    productStorageKey = firstValidKey || PRODUCT_STORAGE_KEYS[0];
+}
+
+
+/* ==========================================
+   LOAD OFFERS
+========================================== */
+
+function loadOffers() {
+    offers = readArrayFromStorage(OFFER_STORAGE_KEY) || [];
+}
+
+
+/* ==========================================
+   GET LOGGED-IN CLIENT
+========================================== */
+
+function getLoggedInClient() {
+    try {
+        const stored = localStorage.getItem("currentClient");
+
+        if (!stored) {
+            return null;
+        }
+
+        const client = JSON.parse(stored);
+
+        return client && typeof client === "object"
+            ? client
+            : null;
+    } catch (error) {
+        console.error("Unable to read current client:", error);
+        return null;
+    }
+}
+
+
+function getClientId(client) {
+    if (!client) {
+        return null;
+    }
+
+    return client.id ||
+        client.clientId ||
+        client.customerId ||
+        client.email ||
+        client.username ||
+        null;
+}
+
+
+/* ==========================================
+   REQUIRE LOGIN FOR CUSTOMER ACTIONS
+========================================== */
+
+function requireClientLogin() {
+    const client = getLoggedInClient();
+
+    if (!client) {
+        alert("Please log in as a customer before continuing.");
+        window.location.href = "client_login.html";
+        return null;
+    }
+
+    const clientId = getClientId(client);
+
+    if (!clientId) {
+        alert("Your account could not be identified. Please log in again.");
+        return null;
+    }
+
+    return client;
+}
+
+
+/* ==========================================
+   PRODUCT FIELD HELPERS
+========================================== */
+
+function getProductName(crop) {
+    return crop.product ||
+        crop.productName ||
+        crop.name ||
+        crop.cropName ||
+        crop.produceName ||
+        "Unnamed Product";
+}
+
+
+function getFarmerName(crop) {
+    if (typeof crop.farmer === "string") {
+        return crop.farmer;
+    }
+
+    return crop.farmerName ||
+        crop.ownerName ||
+        crop.uploadedByName ||
+        crop.farmer?.name ||
+        "FarmXT Farmer";
+}
+
+
+function getFarmerId(crop) {
+    if (typeof crop.farmer === "object" && crop.farmer !== null) {
+        return crop.farmer.id ||
+            crop.farmer.farmerId ||
+            crop.farmerId ||
+            crop.ownerId ||
+            "";
+    }
+
+    return crop.farmerId ||
+        crop.farmerID ||
+        crop.ownerId ||
+        crop.uploadedBy ||
+        "";
+}
+
+
+function getProductType(crop) {
+    return crop.produceType ||
+        crop.type ||
+        crop.category ||
+        crop.cropType ||
+        "Fresh Produce";
+}
+
+
+function getProductPrice(crop) {
+    return crop.price ??
+        crop.pricePerKg ??
+        crop.pricePerUnit ??
+        crop.amount ??
+        null;
+}
+
+
+function getProductImage(crop) {
+    return crop.image ||
+        crop.imageUrl ||
+        crop.photo ||
+        crop.productImage ||
+        "";
+}
+
+
+function getProductQuantity(crop) {
+    return crop.quantity ??
+        crop.availableQuantity ??
+        crop.stock ??
+        null;
+}
+
+
+function getProductId(crop, index) {
+    return crop.id ||
+        crop.cropId ||
+        crop.productId ||
+        crop.listingId ||
+        ("PRODUCT-" + index);
+}
+
+
+/* ==========================================
+   IMAGE FALLBACK
+========================================== */
+
+function getSafeImage(image) {
+    if (typeof image !== "string") {
+        return "";
+    }
+
+    const value = image.trim();
+
+    // Accept relative asset paths and HTTP(S) image URLs.
+    if (
+        value.startsWith("https://") ||
+        value.startsWith("http://") ||
+        /^[a-zA-Z0-9_./ -]+\.(jpg|jpeg|png|webp|gif)$/i.test(value)
+    ) {
+        return value;
+    }
+
+    return "";
+}
+
+
+/* ==========================================
+   ACTIVE OFFERS
+========================================== */
+
+function getActiveOffers() {
+    const now = Date.now();
+
+    return offers.filter(function (offer) {
+        if (!offer || offer.status === false) {
+            return false;
+        }
+
+        if (
+            typeof offer.status === "string" &&
+            ["inactive", "disabled", "expired"].includes(
+                offer.status.toLowerCase()
+            )
+        ) {
+            return false;
+        }
+
+        const start = new Date(offer.startDateTime).getTime();
+        const end = new Date(offer.endDateTime).getTime();
+
+        if (!Number.isFinite(start) || !Number.isFinite(end)) {
+            return false;
+        }
+
+        return now >= start && now <= end;
+    });
+}
+
+
+function getProductOffers(productName) {
+    const normalizedName = String(productName || "").trim().toLowerCase();
+
+    return getActiveOffers().filter(function (offer) {
+        return String(offer.buyProduct || "")
+            .trim()
+            .toLowerCase() === normalizedName;
+    });
+}
+
+
+function formatOfferDate(value) {
+    const date = new Date(value);
+
+    if (!Number.isFinite(date.getTime())) {
+        return "";
+    }
+
+    return date.toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+    });
+}
+
+
+/* ==========================================
+   DISPLAY OFFER INFORMATION
+========================================== */
+
+function createOfferHTML(productName) {
+    const productOffers = getProductOffers(productName);
+
+    if (productOffers.length === 0) {
+        return "";
+    }
+
+    return productOffers.map(function (offer) {
+        const title = offer.offerTitle || "Special Offer";
+        const buyQuantity = offer.buyQuantity ?? "";
+        const freeQuantity = offer.freeQuantity ?? "";
+        const freeProduct = offer.freeProduct || "Product";
+        const freeUnit = offer.freeUnit || "";
+        const endDate = formatOfferDate(offer.endDateTime);
+
+        return `
+            <div class="offer-box">
+                <strong>🎁 ${escapeHTML(title)}</strong>
+
+                <p>
+                    Buy
+                    <strong>${escapeHTML(buyQuantity)}</strong>
+                    ${escapeHTML(productName)}
+                </p>
+
+                <p>
+                    Get
+                    <strong>
+                        ${escapeHTML(freeQuantity)}
+                        ${escapeHTML(freeUnit)}
+                    </strong>
+                    ${escapeHTML(freeProduct)} FREE
+                </p>
+
+                ${endDate
+                    ? `<small>Valid until: ${escapeHTML(endDate)}</small>`
+                    : ""}
+            </div>
+        `;
+    }).join("");
+}
+
+
+/* ==========================================
+   DISPLAY PRODUCTS
+========================================== */
+
+function displayProducts() {
+    productContainer.innerHTML = "";
+
+    const validCrops = crops
+        .map(function (crop, index) {
+            return { crop, index };
+        })
+        .filter(function (item) {
+            return item.crop &&
+                typeof item.crop === "object" &&
+                !Array.isArray(item.crop);
+        });
+
+    productCount.textContent =
+        validCrops.length + (validCrops.length === 1
+            ? " product listed"
+            : " products listed");
+
+    if (validCrops.length === 0) {
+        productContainer.innerHTML = `
+            <p class="marketplace-empty">
+                No products are available right now.
+                Please check again later.
+            </p>
+        `;
+        return;
+    }
+
+    validCrops.forEach(function (item) {
+        const crop = item.crop;
+        const index = item.index;
+
+        const productName = getProductName(crop);
+        const farmerName = getFarmerName(crop);
+        const farmerId = getFarmerId(crop);
+        const productType = getProductType(crop);
+        const price = getProductPrice(crop);
+        const image = getSafeImage(getProductImage(crop));
+        const quantity = getProductQuantity(crop);
+        const productId = getProductId(crop, index);
+
+        const card = document.createElement("div");
+        card.className = "product-card";
+        card.dataset.product = productName.toLowerCase();
+        card.dataset.productId = String(productId);
+
+        const imageHTML = image
+            ? `<img class="marketplace-product-image"
+                    src="${escapeHTML(image)}"
+                    alt="${escapeHTML(productName)}">`
+            : `<div class="marketplace-image-placeholder">
+                    🌾 ${escapeHTML(productName)}
+               </div>`;
+
+        const priceHTML =
+            price !== null && price !== ""
+                ? `₹${escapeHTML(price)}`
+                : "Price unavailable";
+
+        const quantityHTML =
+            quantity !== null && quantity !== ""
+                ? `<p>Available quantity: ${escapeHTML(quantity)}</p>`
+                : "";
+
+        card.innerHTML = `
+            ${imageHTML}
+
+            <h3>${escapeHTML(productName)}</h3>
+
+            <p>👨‍🌾 Farmer: ${escapeHTML(farmerName)}</p>
+
+            <p>🌿 ${escapeHTML(productType)}</p>
+
+            <h4>${priceHTML}${price !== null && price !== "" ? " / Kg" : ""}</h4>
+
+            ${quantityHTML}
+
+            ${createOfferHTML(productName)}
+
+            <button type="button" class="buy-btn js-buy-product">
+                Buy Now
+            </button>
+
+            <button type="button" class="fav-btn js-favorite-product">
+                ❤️ Add to Favorites
+            </button>
+
+            <button type="button" class="fav-btn js-favorite-farmer">
+                👨‍🌾 Favorite Farmer
+            </button>
+        `;
+
+        const productImage = card.querySelector(".marketplace-product-image");
+
+        if (productImage) {
+            productImage.addEventListener("error", function () {
+                const placeholder = document.createElement("div");
+                placeholder.className = "marketplace-image-placeholder";
+                placeholder.textContent = "🌾 " + productName;
+                productImage.replaceWith(placeholder);
+            });
+        }
+
+        card.querySelector(".js-buy-product").addEventListener("click", function () {
+            buyProduct(crop, index);
+        });
+
+        card.querySelector(".js-favorite-product").addEventListener("click", function () {
+            addFavorite(crop, index);
+        });
+
+        card.querySelector(".js-favorite-farmer").addEventListener("click", function () {
+            addFavoriteFarmer(farmerName, farmerId);
+        });
+
+        productContainer.appendChild(card);
+    });
+
+    searchProducts();
+}
+
+
+/* ==========================================
+   SAVE ARRAY TO LOCALSTORAGE
+========================================== */
+
+function saveArray(key, data) {
+    try {
+        localStorage.setItem(key, JSON.stringify(data));
+        return true;
+    } catch (error) {
+        console.error("Unable to save " + key + ":", error);
+        alert("Unable to save your changes in this browser.");
+        return false;
+    }
+}
+
+
+/* ==========================================
+   FAVORITE PRODUCT
+========================================== */
+
+function addFavorite(crop, index) {
+    const client = requireClientLogin();
+
+    if (!client) {
+        return;
+    }
+
+    const clientId = getClientId(client);
+    const storageKey = "favorites_" + clientId;
+
+    let favorites = readArrayFromStorage(storageKey) || [];
+
+    const name = getProductName(crop);
+    const farmerId = getFarmerId(crop);
+    const productId = getProductId(crop, index);
+
+    const alreadyExists = favorites.some(function (item) {
+        if (item.productId && productId) {
+            return String(item.productId) === String(productId);
+        }
+
+        return String(item.name || item.product || "").toLowerCase() ===
+                String(name).toLowerCase() &&
+            String(item.farmerId || item.farmer || "").toLowerCase() ===
+                String(farmerId || getFarmerName(crop)).toLowerCase();
+    });
+
+    if (alreadyExists) {
+        alert("This product is already in your Favorites.");
+        return;
+    }
+
+    favorites.push({
+        id: "FAV_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8),
+        productId: productId,
+        name: name,
+        farmer: getFarmerName(crop),
+        farmerId: farmerId,
+        price: getProductPrice(crop),
+        image: getProductImage(crop),
+        addedAt: new Date().toISOString()
+    });
+
+    if (saveArray(storageKey, favorites)) {
+        alert("Product added to Favorites ❤️");
+    }
+}
+
+
+/* ==========================================
+   FAVORITE FARMER
+========================================== */
+
+function addFavoriteFarmer(name, farmerId) {
+    const client = requireClientLogin();
+
+    if (!client) {
+        return;
+    }
+
+    const storageKey = "favoriteFarmers_" + getClientId(client);
+    let favoriteFarmers = readArrayFromStorage(storageKey) || [];
+
+    const alreadyExists = favoriteFarmers.some(function (farmer) {
+        if (farmerId && farmer.farmerId) {
+            return String(farmer.farmerId) === String(farmerId);
+        }
+
+        return String(farmer.name || "").toLowerCase() ===
+            String(name || "").toLowerCase();
+    });
+
+    if (alreadyExists) {
+        alert("This farmer is already in your Favorites.");
+        return;
+    }
+
+    favoriteFarmers.push({
+        id: "FARMER_FAV_" + Date.now(),
+        farmerId: farmerId || "",
+        name: name,
+        addedAt: new Date().toISOString()
+    });
+
+    if (saveArray(storageKey, favoriteFarmers)) {
+        alert("Farmer added to Favorites ❤️");
+    }
+}
+
+
+/* ==========================================
+   BUY PRODUCT
+========================================== */
+
+function buyProduct(crop, index) {
+    const client = requireClientLogin();
+
+    if (!client) {
+        return;
+    }
+
+    const productName = getProductName(crop);
+    const productOffers = getProductOffers(productName);
+
+    const selectedProduct = {
+        id: getProductId(crop, index),
+        name: productName,
+        product: productName,
+        farmer: getFarmerName(crop),
+        farmerId: getFarmerId(crop),
+        price: getProductPrice(crop),
+        image: getProductImage(crop),
+        produceType: getProductType(crop),
+        quantity: getProductQuantity(crop),
+        offer: productOffers.length ? productOffers[0] : null,
+        selectedBy: getClientId(client),
+        selectedAt: new Date().toISOString()
+    };
+
+    try {
+        localStorage.setItem(
+            "selectedProduct",
+            JSON.stringify(selectedProduct)
+        );
+
+        window.location.href = "buy.html";
+    } catch (error) {
+        console.error("Unable to save selected product:", error);
+        alert("Unable to continue. Please try again.");
+    }
+}
+
+
+/* ==========================================
+   SEARCH PRODUCTS
+========================================== */
+
+function searchProducts() {
+    const query = searchInput.value.trim().toLowerCase();
+    const cards = productContainer.querySelectorAll(".product-card");
+
+    let visibleCount = 0;
+
+    cards.forEach(function (card) {
+        const matches = card.textContent.toLowerCase().includes(query);
+
+        card.style.display = matches ? "" : "none";
+
+        if (matches) {
+            visibleCount++;
+        }
+    });
+
+    let emptySearchMessage =
+        document.getElementById("emptySearchMessage");
+
+    if (!emptySearchMessage) {
+        emptySearchMessage = document.createElement("p");
+        emptySearchMessage.id = "emptySearchMessage";
+        emptySearchMessage.className = "marketplace-empty";
+        emptySearchMessage.textContent = "No products match your search.";
+        emptySearchMessage.style.display = "none";
+        productContainer.appendChild(emptySearchMessage);
+    }
+
+    emptySearchMessage.style.display =
+        cards.length > 0 && visibleCount === 0 ? "block" : "none";
+}
+
+
+searchInput.addEventListener("input", searchProducts);
+
+
+/* ==========================================
+   NOTIFICATIONS
+========================================== */
+
+document.getElementById("notificationLink").addEventListener(
+    "click",
+    function (event) {
+        event.preventDefault();
+
+        const client = getLoggedInClient();
+
+        if (!client) {
+            alert("Please log in to view your notifications.");
+            window.location.href = "client_login.html";
+            return;
+        }
+
+        const notifications =
+            readArrayFromStorage("farmxtNotifications") || [];
+
+        const clientId = String(getClientId(client));
+
+        const clientNotifications = notifications.filter(function (item) {
+            return String(item.clientId || item.userId || "") === clientId;
+        });
+
+        if (clientNotifications.length === 0) {
+            alert("You have no new notifications.");
+            return;
+        }
+
+        alert(
+            clientNotifications
+                .map(item => item.message || item.title || "New notification")
+                .join("\n")
+        );
+    }
+);
+
+
+/* ==========================================
+   LOGOUT
+========================================== */
+
+document.getElementById("logoutLink").addEventListener(
+    "click",
+    function () {
+        localStorage.removeItem("currentClient");
+        localStorage.removeItem("userType");
+        localStorage.removeItem("selectedProduct");
+    }
+);
+
+
+/* ==========================================
+   REFRESH DATA AFTER CHANGES IN OTHER TABS
+========================================== */
+
+window.addEventListener("storage", function (event) {
+    if (
+        PRODUCT_STORAGE_KEYS.includes(event.key) ||
+        event.key === OFFER_STORAGE_KEY
+    ) {
+        loadCrops();
+        loadOffers();
+        displayProducts();
+    }
+});
+
+
+/* ==========================================
+   INITIALIZE MARKETPLACE
+========================================== */
+
+function initializeMarketplace() {
+    loadCrops();
+    loadOffers();
+    displayProducts();
+}
+
+initializeMarketplace();
+
+</script>
+<script src="backend/frontend-api.js"></script>
+<script src="farmxt-auth.js"></script>
+<script src="farmxt-features.js"></script>
+<script src="chatbot.js"></script>
+</body>
+</html>

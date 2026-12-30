@@ -1,0 +1,252 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>FarmXT | Multiple Purchase Prevention</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="page-multiple_purchase_prevention">
+
+<header>
+    <div class="logo">
+        <img src="logo.jpg" alt="FarmXT Logo">
+        <span>FarmXT</span>
+    </div>
+
+    <nav>
+        <a href="final.html">Home</a>
+        <a href="market_place.html">Marketplace</a>
+        <a href="multiple_purchase_prevention.html">Purchase Check</a>
+        <a href="contact.html">Contact</a>
+    </nav>
+</header>
+
+<main class="container">
+    <div class="card">
+        <h2>🛑 Prevent Multiple Purchases</h2>
+
+        <p>
+            Check whether a customer has already purchased the same product.
+        </p>
+
+        <form id="purchaseForm">
+            <label for="customer">Customer Name</label>
+            <input
+                type="text"
+                id="customer"
+                placeholder="Enter customer name"
+                maxlength="100"
+                required
+            >
+
+            <label for="product">Product Name</label>
+            <input
+                type="text"
+                id="product"
+                placeholder="Enter product name"
+                maxlength="100"
+                required
+            >
+
+            <button type="submit">Check Purchase</button>
+        </form>
+
+        <div id="result" role="status" aria-live="polite">
+            Purchase status will appear here.
+        </div>
+
+        <button type="button" id="viewHistoryBtn">
+            View Purchase History
+        </button>
+
+        <div id="history" hidden></div>
+    </div>
+</main>
+
+<footer>
+    © <span id="year"></span> FarmXT | Multiple Purchase Prevention
+</footer>
+
+<script>
+"use strict";
+
+const STORAGE_KEY = "farmxtPurchaseRecords";
+
+const form = document.getElementById("purchaseForm");
+const customerInput = document.getElementById("customer");
+const productInput = document.getElementById("product");
+const result = document.getElementById("result");
+const historyContainer = document.getElementById("history");
+const viewHistoryBtn = document.getElementById("viewHistoryBtn");
+
+document.getElementById("year").textContent =
+    new Date().getFullYear();
+
+/* Read purchase records from localStorage */
+function getPurchaseRecords() {
+    try {
+        const records = JSON.parse(
+            localStorage.getItem(STORAGE_KEY) || "[]"
+        );
+
+        return Array.isArray(records) ? records : [];
+    } catch (error) {
+        console.error("Unable to read purchase records:", error);
+        return [];
+    }
+}
+
+/* Save purchase records to localStorage */
+function savePurchaseRecords(records) {
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+        return true;
+    } catch (error) {
+        console.error("Unable to save purchase records:", error);
+        alert("Purchase records could not be saved. Please check browser storage.");
+        return false;
+    }
+}
+
+/* Check whether the same customer has already purchased the product */
+function purchaseProduct(event) {
+    event.preventDefault();
+
+    const customer = customerInput.value.trim();
+    const product = productInput.value.trim();
+
+    if (!customer || !product) {
+        result.textContent = "Please enter both customer and product names.";
+        return;
+    }
+
+    const records = getPurchaseRecords();
+
+    const customerKey = customer.toLowerCase();
+    const productKey = product.toLowerCase();
+
+    const existingPurchase = records.find(record =>
+        String(record.customer || "").trim().toLowerCase() === customerKey &&
+        String(record.product || "").trim().toLowerCase() === productKey
+    );
+
+    if (existingPurchase) {
+        result.replaceChildren();
+
+        const heading = document.createElement("h3");
+        heading.textContent = "❌ Purchase Blocked";
+        heading.style.color = "red";
+
+        const message = document.createElement("p");
+        message.textContent =
+            "This customer already has a recorded purchase of this product.";
+
+        result.append(heading, message);
+        return;
+    }
+
+    const newPurchase = {
+        id: "PURCHASE_" + Date.now() + "_" +
+            Math.random().toString(36).slice(2, 8),
+        customer: customer,
+        product: product,
+        purchaseDate: new Date().toISOString()
+    };
+
+    records.push(newPurchase);
+
+    if (!savePurchaseRecords(records)) {
+        return;
+    }
+
+    result.replaceChildren();
+
+    const heading = document.createElement("h3");
+    heading.textContent = "✅ Purchase Recorded";
+    heading.style.color = "#7CFC00";
+
+    const customerMessage = document.createElement("p");
+    customerMessage.textContent = "Customer: " + customer;
+
+    const productMessage = document.createElement("p");
+    productMessage.textContent = "Product: " + product;
+
+    const successMessage = document.createElement("p");
+    successMessage.textContent =
+        "The purchase record has been saved in this browser.";
+
+    result.append(
+        heading,
+        customerMessage,
+        productMessage,
+        successMessage
+    );
+
+    form.reset();
+
+    if (!historyContainer.hidden) {
+        displayPurchaseHistory();
+    }
+}
+
+/* Display purchase history without inserting user input as HTML */
+function displayPurchaseHistory() {
+    const records = getPurchaseRecords();
+
+    historyContainer.hidden = false;
+    historyContainer.replaceChildren();
+
+    const heading = document.createElement("h3");
+    heading.textContent = "Purchase History";
+    historyContainer.appendChild(heading);
+
+    if (records.length === 0) {
+        const message = document.createElement("p");
+        message.textContent = "No purchase records found.";
+        historyContainer.appendChild(message);
+        return;
+    }
+
+    const list = document.createElement("ul");
+
+    records.slice().reverse().forEach(record => {
+        const item = document.createElement("li");
+
+        const date = record.purchaseDate
+            ? new Date(record.purchaseDate).toLocaleString()
+            : "Date unavailable";
+
+        item.textContent =
+            (record.customer || "Unknown customer") +
+            " — " +
+            (record.product || "Unknown product") +
+            " — " +
+            date;
+
+        list.appendChild(item);
+    });
+
+    historyContainer.appendChild(list);
+}
+
+form.addEventListener("submit", purchaseProduct);
+
+viewHistoryBtn.addEventListener("click", () => {
+    if (historyContainer.hidden) {
+        displayPurchaseHistory();
+        viewHistoryBtn.textContent = "Hide Purchase History";
+    } else {
+        historyContainer.hidden = true;
+        viewHistoryBtn.textContent = "View Purchase History";
+    }
+});
+</script>
+<script src="chatbot.js"></script>
+</body>
+</html>

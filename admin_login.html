@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Admin Login | FarmXT</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+
+    
+<link rel="stylesheet" href="style.css">
+</head>
+
+<body class="page-admin_login">
+
+<div class="login-box">
+
+<img src="logo.jpg" class="logo" alt="FarmXT Logo">
+
+<h2>👨‍💼 Admin Login</h2>
+
+<p class="subtitle">
+Login using the phone number of your server-promoted administrator account
+</p>
+
+<form id="loginForm">
+
+<label>Mobile Number</label>
+
+<input
+type="tel"
+id="mobile"
+placeholder="Enter 10-digit mobile number"
+inputmode="numeric"
+maxlength="10"
+required>
+
+<button type="button" id="sendOtp">Send OTP</button>
+
+<div id="otpSection" style="display:none;">
+    <label for="otp">Verification Code</label>
+    <input
+    type="text"
+    id="otp"
+    placeholder="Enter 6-digit OTP"
+    inputmode="numeric"
+    maxlength="6"
+    required>
+    <p id="timer" aria-live="polite"></p>
+    <button type="submit">Verify OTP &amp; Login</button>
+</div>
+
+</form>
+
+<div class="links">
+
+<p>
+Admin access is assigned in Supabase after a trusted user has verified OTP.
+</p>
+
+<p>
+<a href="final.html">
+🏠 Back to Home
+</a>
+</p>
+
+</div>
+
+</div>
+
+<script src="backend/frontend-api.js"></script>
+<script src="farmxt-auth.js"></script>
+<script src="chatbot.js"></script>
+</body>
+</html>

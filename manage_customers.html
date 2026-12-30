@@ -1,0 +1,286 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Manage Customers | FarmXT</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="page-manage_customers">
+
+<header class="navbar">
+    <div class="logo-section">
+        <img src="logo.jpg" class="logo" alt="FarmXT Logo">
+        <h2>FarmXT Admin</h2>
+    </div>
+
+    <a href="admin_dashboard.html" class="back-btn">⬅ Dashboard</a>
+</header>
+
+<section class="heading">
+    <h1>🛒 Manage Customers</h1>
+    <p>View, edit and remove registered customer accounts.</p>
+</section>
+
+<div class="table-container">
+    <table id="customerTable">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>City</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+
+        <tbody id="customerTableBody">
+            <tr>
+                <td colspan="4">Loading customers...</td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="footer">
+    © <span id="currentYear"></span> FarmXT Admin Panel
+</div>
+
+<script>
+"use strict";
+
+/*
+ * Customer records are loaded from localStorage.
+ * This page never displays mobile numbers or email addresses.
+ *
+ * Keep the storage key used by your customer signup page.
+ * This code supports both "clients" and "farmxtCustomers".
+ */
+
+const CUSTOMER_STORAGE_KEYS = ["clients", "farmxtCustomers"];
+
+const tableBody = document.getElementById("customerTableBody");
+
+document.getElementById("currentYear").textContent =
+    new Date().getFullYear();
+
+
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, function (character) {
+        const entities = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        };
+
+        return entities[character];
+    });
+}
+
+
+function readCustomers() {
+    for (const key of CUSTOMER_STORAGE_KEYS) {
+        const storedData = localStorage.getItem(key);
+
+        if (storedData !== null) {
+            try {
+                const parsedData = JSON.parse(storedData);
+
+                if (Array.isArray(parsedData)) {
+                    return {
+                        key: key,
+                        customers: parsedData
+                    };
+                }
+            } catch (error) {
+                console.error("Unable to read customer data:", key, error);
+            }
+        }
+    }
+
+    return {
+        key: CUSTOMER_STORAGE_KEYS[0],
+        customers: []
+    };
+}
+
+
+function saveCustomers(customers, storageKey) {
+    try {
+        localStorage.setItem(storageKey, JSON.stringify(customers));
+        return true;
+    } catch (error) {
+        console.error("Unable to save customer data:", error);
+        alert("Could not save customer changes in this browser.");
+        return false;
+    }
+}
+
+
+function getCustomerId(customer, index) {
+    return customer.id ??
+        customer.customerId ??
+        customer.clientId ??
+        ("CUSTOMER-" + (index + 1));
+}
+
+
+function getCustomerName(customer) {
+    return customer.name ??
+        customer.fullName ??
+        customer.customerName ??
+        "";
+}
+
+
+function getCustomerCity(customer) {
+    return customer.city ??
+        customer.location ??
+        customer.address?.city ??
+        "";
+}
+
+
+function renderCustomers() {
+    const result = readCustomers();
+    const customers = result.customers;
+
+    tableBody.innerHTML = "";
+
+    if (customers.length === 0) {
+        tableBody.innerHTML = `
+            <tr>
+                <td colspan="4">No registered customers found.</td>
+            </tr>
+        `;
+        return;
+    }
+
+    customers.forEach(function (customer, index) {
+        const row = document.createElement("tr");
+
+        row.innerHTML = `
+            <td>${escapeHTML(getCustomerId(customer, index))}</td>
+            <td>${escapeHTML(getCustomerName(customer) || "Not provided")}</td>
+            <td>${escapeHTML(getCustomerCity(customer) || "Not provided")}</td>
+            <td>
+                <button type="button" class="edit"
+                    onclick="editCustomer(${index})">Edit</button>
+
+                <button type="button" class="delete"
+                    onclick="deleteCustomer(${index})">Delete</button>
+            </td>
+        `;
+
+        tableBody.appendChild(row);
+    });
+}
+
+
+function editCustomer(index) {
+    const result = readCustomers();
+    const customers = result.customers;
+    const customer = customers[index];
+
+    if (!customer) {
+        alert("Customer not found. Please refresh the page.");
+        renderCustomers();
+        return;
+    }
+
+    const currentName = getCustomerName(customer);
+    const currentCity = getCustomerCity(customer);
+
+    const newName = prompt("Enter customer name:", currentName);
+
+    if (newName === null) return;
+
+    if (!newName.trim()) {
+        alert("Customer name cannot be empty.");
+        return;
+    }
+
+    const newCity = prompt("Enter customer city:", currentCity);
+
+    if (newCity === null) return;
+
+    /*
+     * Preserve the existing customer fields, including mobile and email.
+     * These private fields are not rendered anywhere on this page.
+     */
+    const updatedCustomer = {
+        ...customer
+    };
+
+    if ("fullName" in updatedCustomer && !("name" in updatedCustomer)) {
+        updatedCustomer.fullName = newName.trim();
+    } else if ("customerName" in updatedCustomer &&
+               !("name" in updatedCustomer)) {
+        updatedCustomer.customerName = newName.trim();
+    } else {
+        updatedCustomer.name = newName.trim();
+    }
+
+    if (updatedCustomer.address &&
+        typeof updatedCustomer.address === "object") {
+        updatedCustomer.address = {
+            ...updatedCustomer.address,
+            city: newCity.trim()
+        };
+    } else if ("location" in updatedCustomer &&
+               !("city" in updatedCustomer)) {
+        updatedCustomer.location = newCity.trim();
+    } else {
+        updatedCustomer.city = newCity.trim();
+    }
+
+    customers[index] = updatedCustomer;
+
+    if (saveCustomers(customers, result.key)) {
+        alert("Customer details updated successfully.");
+        renderCustomers();
+    }
+}
+
+
+function deleteCustomer(index) {
+    const result = readCustomers();
+    const customers = result.customers;
+    const customer = customers[index];
+
+    if (!customer) {
+        alert("Customer not found. Please refresh the page.");
+        renderCustomers();
+        return;
+    }
+
+    const customerName = getCustomerName(customer) || "this customer";
+
+    if (!confirm("Are you sure you want to delete " + customerName + "?")) {
+        return;
+    }
+
+    customers.splice(index, 1);
+
+    if (saveCustomers(customers, result.key)) {
+        alert("Customer deleted successfully.");
+        renderCustomers();
+    }
+}
+
+
+/* Display customer records from localStorage on page load. */
+renderCustomers();
+</script>
+<script src="backend/frontend-api.js"></script>
+<script src="farmxt-auth.js"></script>
+<script src="farmxt-features.js"></script>
+<script src="chatbot.js"></script>
+</body>
+</html>

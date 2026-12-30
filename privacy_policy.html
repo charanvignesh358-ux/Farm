@@ -1,0 +1,302 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Privacy Policy | FarmXT</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
+          rel="stylesheet">
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="page-privacy_policy">
+
+    <header class="navbar">
+        <div class="logo-section">
+            <img src="logo.jpg" class="logo" alt="FarmXT Logo">
+            <h2>FarmXT</h2>
+        </div>
+
+        <nav>
+            <a href="final.html">Home</a>
+            <a href="about.html">About</a>
+            <a href="contact.html">Contact</a>
+            <a href="faq.html">FAQ</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <h1>Privacy Policy</h1>
+
+        <p id="policyUpdated"></p>
+
+        <section>
+            <h2>Information We Collect</h2>
+            <p>
+                FarmXT may collect information needed to provide its services,
+                such as your name, contact details, delivery address, account
+                information, and product or order information.
+            </p>
+        </section>
+
+        <section>
+            <h2>How We Use Your Information</h2>
+            <p>
+                Information may be used to manage accounts, process orders,
+                connect farmers and buyers, improve services, and provide
+                customer support.
+            </p>
+        </section>
+
+        <section>
+            <h2>Data Storage and Security</h2>
+            <p>
+                FarmXT should use appropriate security measures to protect
+                personal information. In this frontend demonstration, some
+                information may be stored in your browser's localStorage.
+                Browser storage is not a secure replacement for a backend
+                database and should not be used to store passwords, payment
+                card details, or other sensitive information.
+            </p>
+        </section>
+
+        <section>
+            <h2>Sharing of Information</h2>
+            <p>
+                Personal information should only be shared when necessary
+                to provide requested services, complete transactions, or
+                comply with applicable legal requirements. FarmXT's actual
+                data-sharing practices must be confirmed by the project
+                administrator.
+            </p>
+        </section>
+
+        <section>
+            <h2>Your Rights</h2>
+            <p>
+                You may contact FarmXT to request access to, correction of,
+                or deletion of your personal information, subject to
+                applicable requirements.
+            </p>
+        </section>
+
+        <section>
+            <h2>Policy Updates</h2>
+            <p>
+                This policy may be revised when FarmXT's features or
+                information-handling practices change. The current policy
+                version and any acceptance record are managed by this
+                frontend demonstration.
+            </p>
+        </section>
+
+        <section id="policyAcceptanceSection">
+            <h2>Privacy Policy Acknowledgment</h2>
+
+            <p>
+                You can optionally record that you have read this policy.
+                This acknowledgment is saved only in this browser.
+            </p>
+
+            <p id="acceptanceStatus" aria-live="polite">
+                Checking acknowledgment status...
+            </p>
+
+            <button type="button" id="acceptPolicyBtn">
+                I Have Read This Policy
+            </button>
+
+            <button type="button" id="clearAcceptanceBtn">
+                Clear My Acknowledgment
+            </button>
+        </section>
+    </main>
+
+    <script>
+        (() => {
+            "use strict";
+
+            const POLICY_VERSION = "1.0";
+            const POLICY_UPDATED_DATE = "2026-10-14";
+            const ACCEPTANCE_STORAGE_KEY = "farmxtPrivacyPolicyAcceptance";
+
+            const updatedElement = document.getElementById("policyUpdated");
+            const statusElement = document.getElementById("acceptanceStatus");
+            const acceptButton = document.getElementById("acceptPolicyBtn");
+            const clearButton = document.getElementById("clearAcceptanceBtn");
+
+            updatedElement.textContent =
+                "Policy version: " + POLICY_VERSION +
+                " | Last updated: " + POLICY_UPDATED_DATE;
+
+            function getCurrentClient() {
+                try {
+                    const storedClient = localStorage.getItem("currentClient");
+                    return storedClient ? JSON.parse(storedClient) : null;
+                } catch (error) {
+                    return null;
+                }
+            }
+
+            function getCurrentFarmer() {
+                try {
+                    const storedFarmer = localStorage.getItem("currentFarmer");
+                    return storedFarmer ? JSON.parse(storedFarmer) : null;
+                } catch (error) {
+                    return null;
+                }
+            }
+
+            function getCurrentBulkBuyer() {
+                try {
+                    const storedBuyer = localStorage.getItem("currentBulkBuyer");
+                    return storedBuyer ? JSON.parse(storedBuyer) : null;
+                } catch (error) {
+                    return null;
+                }
+            }
+
+            function getCurrentUser() {
+                const client = getCurrentClient();
+
+                if (client && client.id) {
+                    return {
+                        id: String(client.id),
+                        role: "client"
+                    };
+                }
+
+                const farmer = getCurrentFarmer();
+
+                if (farmer && farmer.id) {
+                    return {
+                        id: String(farmer.id),
+                        role: "farmer"
+                    };
+                }
+
+                const buyer = getCurrentBulkBuyer();
+
+                if (buyer && buyer.id) {
+                    return {
+                        id: String(buyer.id),
+                        role: "bulkBuyer"
+                    };
+                }
+
+                return null;
+            }
+
+            function getAcceptanceRecords() {
+                try {
+                    const saved = localStorage.getItem(ACCEPTANCE_STORAGE_KEY);
+                    const records = saved ? JSON.parse(saved) : {};
+
+                    return records &&
+                        typeof records === "object" &&
+                        !Array.isArray(records)
+                        ? records
+                        : {};
+                } catch (error) {
+                    return {};
+                }
+            }
+
+            function renderAcceptanceStatus() {
+                const user = getCurrentUser();
+
+                if (!user) {
+                    statusElement.textContent =
+                        "You are viewing this policy without a recognized logged-in account. " +
+                        "Sign in to record an acknowledgment for your account.";
+
+                    acceptButton.disabled = true;
+                    clearButton.disabled = true;
+                    return;
+                }
+
+                acceptButton.disabled = false;
+                clearButton.disabled = false;
+
+                const records = getAcceptanceRecords();
+                const recordKey = user.role + ":" + user.id;
+                const record = records[recordKey];
+
+                if (record && record.version === POLICY_VERSION) {
+                    statusElement.textContent =
+                        "You acknowledged policy version " + POLICY_VERSION +
+                        " on " + record.acceptedAt + ".";
+                } else {
+                    statusElement.textContent =
+                        "You have not acknowledged the current policy version.";
+                }
+            }
+
+            acceptButton.addEventListener("click", () => {
+                const user = getCurrentUser();
+
+                if (!user) {
+                    statusElement.textContent =
+                        "Please sign in before recording your acknowledgment.";
+                    return;
+                }
+
+                const records = getAcceptanceRecords();
+                const recordKey = user.role + ":" + user.id;
+
+                records[recordKey] = {
+                    version: POLICY_VERSION,
+                    acceptedAt: new Date().toLocaleString()
+                };
+
+                try {
+                    localStorage.setItem(
+                        ACCEPTANCE_STORAGE_KEY,
+                        JSON.stringify(records)
+                    );
+
+                    renderAcceptanceStatus();
+                } catch (error) {
+                    statusElement.textContent =
+                        "Unable to save your acknowledgment in this browser.";
+                }
+            });
+
+            clearButton.addEventListener("click", () => {
+                const user = getCurrentUser();
+
+                if (!user) {
+                    statusElement.textContent =
+                        "Please sign in before clearing your acknowledgment.";
+                    return;
+                }
+
+                const records = getAcceptanceRecords();
+                const recordKey = user.role + ":" + user.id;
+
+                delete records[recordKey];
+
+                try {
+                    localStorage.setItem(
+                        ACCEPTANCE_STORAGE_KEY,
+                        JSON.stringify(records)
+                    );
+
+                    renderAcceptanceStatus();
+                } catch (error) {
+                    statusElement.textContent =
+                        "Unable to update the acknowledgment in this browser.";
+                }
+            });
+
+            renderAcceptanceStatus();
+        })();
+    </script>
+<script src="chatbot.js"></script>
+</body>
+</html>

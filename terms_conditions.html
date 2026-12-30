@@ -1,0 +1,413 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Track Order | FarmXT</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
+          rel="stylesheet">
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="page-track_order">
+
+    <header class="navbar">
+        <div class="logo-section">
+            <img src="logo.jpg" class="logo" alt="FarmXT Logo">
+            <h2>FarmXT</h2>
+        </div>
+
+        <nav>
+            <a href="client_dashboard.html">Dashboard</a>
+            <a href="market_place.html">Marketplace</a>
+            <a href="my_orders.html">My Orders</a>
+            <a href="client_profile.html">Profile</a>
+            <a href="final.html" class="logout" id="logoutLink">Logout</a>
+        </nav>
+    </header>
+
+    <main class="tracking-section">
+        <h1>Track Your Order</h1>
+
+        <div class="tracking-card">
+            <h2>Order Status</h2>
+
+            <p id="orderSummary">Loading order details...</p>
+
+            <div class="timeline" id="trackingTimeline">
+                <p>Loading tracking information...</p>
+            </div>
+
+            <p id="trackingMessage" role="status" aria-live="polite"></p>
+
+            <div id="orderDetails"></div>
+
+            <p>
+                <a href="my_orders.html">← Back to My Orders</a>
+            </p>
+        </div>
+    </main>
+
+    <script>
+        (() => {
+            "use strict";
+
+            const ORDER_KEYS = [
+                "farmxtOrders",
+                "orders",
+                "farmxt_orders"
+            ];
+
+            const orderSummary = document.getElementById("orderSummary");
+            const timeline = document.getElementById("trackingTimeline");
+            const trackingMessage = document.getElementById("trackingMessage");
+            const orderDetails = document.getElementById("orderDetails");
+
+            function readJSON(key) {
+                try {
+                    const value = localStorage.getItem(key);
+                    return value ? JSON.parse(value) : null;
+                } catch (error) {
+                    return null;
+                }
+            }
+
+            function getCurrentClient() {
+                return readJSON("currentClient");
+            }
+
+            function getSelectedOrderId() {
+                return localStorage.getItem("selectedOrderId");
+            }
+
+            function getSelectedOrder() {
+                return readJSON("selectedOrder");
+            }
+
+            function getAllOrders() {
+                const allOrders = [];
+                const seen = new Set();
+
+                ORDER_KEYS.forEach(function (key) {
+                    const orders = readJSON(key);
+
+                    if (!Array.isArray(orders)) return;
+
+                    orders.forEach(function (order) {
+                        if (!order || typeof order !== "object") return;
+
+                        const id = String(
+                            order.id || order.orderId || order._id || ""
+                        );
+
+                        const signature = id || JSON.stringify(order);
+
+                        if (!seen.has(signature)) {
+                            seen.add(signature);
+                            allOrders.push(order);
+                        }
+                    });
+                });
+
+                return allOrders;
+            }
+
+            function getOrderId(order) {
+                return String(order.id || order.orderId || order._id || "");
+            }
+
+            function getOwnerId(order) {
+                const ownerId =
+                    order.clientId ??
+                    order.customerId ??
+                    order.buyerId ??
+                    order.userId;
+
+                return ownerId == null ? "" : String(ownerId);
+            }
+
+            function belongsToClient(order, client) {
+                if (!client || !client.id) return false;
+
+                const ownerId = getOwnerId(order);
+
+                // Do not show another customer's order when an owner ID exists.
+                if (ownerId) {
+                    return ownerId === String(client.id);
+                }
+
+                // Legacy records without ownership information cannot be
+                // securely attributed to a customer.
+                return false;
+            }
+
+            function getStatus(order) {
+                return String(
+                    order.deliveryStatus ||
+                    order.orderStatus ||
+                    order.status ||
+                    "Placed"
+                ).trim().toLowerCase();
+            }
+
+            function getCurrentStep(order) {
+                const status = getStatus(order);
+
+                if (
+                    ["cancelled", "canceled", "rejected", "failed"].includes(status)
+                ) {
+                    return -1;
+                }
+
+                if (
+                    ["delivered", "completed"].includes(status)
+                ) {
+                    return 3;
+                }
+
+                if (
+                    [
+                        "shipped", "dispatched", "in transit",
+                        "in_transit", "out for delivery"
+                    ].includes(status)
+                ) {
+                    return 2;
+                }
+
+                if (
+                    [
+                        "accepted", "confirmed", "processing",
+                        "approved", "packed", "ready for dispatch"
+                    ].includes(status)
+                ) {
+                    return 1;
+                }
+
+                return 0;
+            }
+
+            function createElement(tag, className, text) {
+                const element = document.createElement(tag);
+
+                if (className) element.className = className;
+                if (text !== undefined) element.textContent = text;
+
+                return element;
+            }
+
+            function renderTimeline(order) {
+                timeline.replaceChildren();
+
+                const status = getStatus(order);
+                const currentStep = getCurrentStep(order);
+
+                if (currentStep === -1) {
+                    timeline.appendChild(
+                        createElement("p", "tracking-cancelled",
+                            "This order is " + status + ".")
+                    );
+                    return;
+                }
+
+                const steps = [
+                    "Order Placed",
+                    "Accepted",
+                    "Shipped",
+                    "Delivered"
+                ];
+
+                steps.forEach(function (label, index) {
+                    const step = createElement(
+                        "div",
+                        "step" + (index <= currentStep ? " active" : "")
+                    );
+
+                    const circle = createElement(
+                        "div",
+                        "circle",
+                        index < currentStep ? "✓" : String(index + 1)
+                    );
+
+                    const text = createElement("p", "", label);
+
+                    step.appendChild(circle);
+                    step.appendChild(text);
+                    timeline.appendChild(step);
+
+                    if (index < steps.length - 1) {
+                        const line = createElement(
+                            "div",
+                            "line" + (index < currentStep ? " active" : "")
+                        );
+
+                        timeline.appendChild(line);
+                    }
+                });
+            }
+
+            function displayOrder(order) {
+                const id = getOrderId(order);
+                const productName =
+                    order.productName ||
+                    order.product ||
+                    order.cropName ||
+                    order.itemName ||
+                    "Product details unavailable";
+
+                const quantity =
+                    order.quantity ??
+                    order.qty ??
+                    order.productQuantity;
+
+                const status =
+                    order.deliveryStatus ||
+                    order.orderStatus ||
+                    order.status ||
+                    "Placed";
+
+                orderSummary.textContent = id
+                    ? "Order ID: " + id
+                    : "Order selected for tracking";
+
+                orderDetails.replaceChildren();
+
+                const details = [
+                    ["Product", productName],
+                    ["Quantity", quantity != null ? quantity : "Not recorded"],
+                    ["Current status", status]
+                ];
+
+                const amount =
+                    order.totalAmount ??
+                    order.total ??
+                    order.amount ??
+                    order.price;
+
+                if (amount != null && Number.isFinite(Number(amount))) {
+                    details.push(["Order amount", "₹" + Number(amount).toFixed(2)]);
+                }
+
+                details.forEach(function (item) {
+                    const paragraph = createElement("p");
+                    const label = createElement("strong", "", item[0] + ": ");
+
+                    paragraph.appendChild(label);
+                    paragraph.appendChild(
+                        document.createTextNode(String(item[1]))
+                    );
+
+                    orderDetails.appendChild(paragraph);
+                });
+
+                renderTimeline(order);
+
+                const step = getCurrentStep(order);
+
+                if (step === -1) {
+                    trackingMessage.textContent =
+                        "Contact the relevant FarmXT support channel if you need help with this order.";
+                } else if (step === 3) {
+                    trackingMessage.textContent =
+                        "Your order has been marked as delivered.";
+                } else {
+                    trackingMessage.textContent =
+                        "Tracking reflects the latest status saved for this order. It will change when the order record is updated.";
+                }
+            }
+
+            function showUnavailable(message) {
+                orderSummary.textContent = "Order unavailable";
+                timeline.replaceChildren(
+                    createElement("p", "", message)
+                );
+                trackingMessage.textContent = "";
+                orderDetails.replaceChildren();
+            }
+
+            function initialize() {
+                const client = getCurrentClient();
+
+                if (!client || !client.id) {
+                    alert("Please log in to track your order.");
+                    window.location.href = "client_login.html";
+                    return;
+                }
+
+                const selectedId = getSelectedOrderId();
+                const selectedOrder = getSelectedOrder();
+                const orders = getAllOrders();
+
+                let order = null;
+
+                if (selectedId) {
+                    order = orders.find(function (item) {
+                        return getOrderId(item) === String(selectedId);
+                    }) || null;
+
+                    // A selected order saved by My Orders can be used only
+                    // if it belongs to this client.
+                    if (
+                        !order &&
+                        selectedOrder &&
+                        getOrderId(selectedOrder) === String(selectedId)
+                    ) {
+                        order = selectedOrder;
+                    }
+
+                    if (!order || !belongsToClient(order, client)) {
+                        showUnavailable(
+                            "This order could not be found for your account. Please open My Orders and select one of your orders."
+                        );
+                        return;
+                    }
+                } else {
+                    // Without an explicit selection, find this client's
+                    // most recently recorded order.
+                    const clientOrders = orders.filter(function (item) {
+                        return belongsToClient(item, client);
+                    });
+
+                    clientOrders.sort(function (a, b) {
+                        const dateA = Date.parse(
+                            a.createdAt || a.orderDate || a.date || 0
+                        ) || 0;
+
+                        const dateB = Date.parse(
+                            b.createdAt || b.orderDate || b.date || 0
+                        ) || 0;
+
+                        return dateB - dateA;
+                    });
+
+                    order = clientOrders[0] || null;
+                }
+
+                if (!order) {
+                    showUnavailable(
+                        "No order was found. Place an order first, or open My Orders and select an order to track."
+                    );
+                    return;
+                }
+
+                displayOrder(order);
+            }
+
+            document.getElementById("logoutLink").addEventListener("click", function () {
+                localStorage.removeItem("currentClient");
+                localStorage.removeItem("userType");
+                localStorage.removeItem("selectedProduct");
+                localStorage.removeItem("selectedOrder");
+                localStorage.removeItem("selectedOrderId");
+            });
+
+            initialize();
+        })();
+    </script>
+<script src="chatbot.js"></script>
+</body>
+</html>

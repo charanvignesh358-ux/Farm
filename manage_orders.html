@@ -1,0 +1,374 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Manage Orders | FarmXT</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="page-manage_orders">
+
+<header class="navbar">
+    <div class="logo-section">
+        <img src="logo.jpg" class="logo" alt="FarmXT Logo">
+        <h2>FarmXT Admin</h2>
+    </div>
+
+    <a href="admin_dashboard.html" class="back-btn">⬅ Dashboard</a>
+</header>
+
+<section class="heading">
+    <h1>📦 Manage Orders</h1>
+    <p>Track customer orders and update their delivery status.</p>
+</section>
+
+<div class="table-container">
+    <table id="orderTable">
+        <thead>
+            <tr>
+                <th>Order ID</th>
+                <th>Customer</th>
+                <th>Crop</th>
+                <th>Quantity</th>
+                <th>Total Amount</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+
+        <tbody id="orderTableBody">
+            <tr>
+                <td colspan="7">Loading orders...</td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="footer">
+    © <span id="currentYear"></span> FarmXT Admin Panel
+</div>
+
+<script>
+"use strict";
+
+/*
+ * Reads orders from localStorage.
+ * Change ORDER_STORAGE_KEYS if your checkout page uses another key.
+ */
+const ORDER_STORAGE_KEYS = [
+    "farmxtOrders",
+    "orders",
+    "farmxt_orders"
+];
+
+const ORDER_STATUSES = [
+    "Pending",
+    "Processing",
+    "Shipped",
+    "Delivered",
+    "Cancelled"
+];
+
+const orderTableBody = document.getElementById("orderTableBody");
+
+document.getElementById("currentYear").textContent =
+    new Date().getFullYear();
+
+
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, function (character) {
+        const entities = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        };
+
+        return entities[character];
+    });
+}
+
+
+function readOrders() {
+    for (const key of ORDER_STORAGE_KEYS) {
+        const storedData = localStorage.getItem(key);
+
+        if (storedData !== null) {
+            try {
+                const parsedData = JSON.parse(storedData);
+
+                if (Array.isArray(parsedData)) {
+                    return {
+                        key: key,
+                        orders: parsedData
+                    };
+                }
+            } catch (error) {
+                console.error("Unable to read orders from " + key, error);
+            }
+        }
+    }
+
+    return {
+        key: ORDER_STORAGE_KEYS[0],
+        orders: []
+    };
+}
+
+
+function saveOrders(orders, storageKey) {
+    try {
+        localStorage.setItem(storageKey, JSON.stringify(orders));
+        return true;
+    } catch (error) {
+        console.error("Unable to save orders:", error);
+        alert("Unable to save order changes in this browser.");
+        return false;
+    }
+}
+
+
+function getOrderId(order, index) {
+    return order.id ??
+        order.orderId ??
+        order.order_id ??
+        ("ORDER-" + (index + 1));
+}
+
+
+function getCustomerName(order) {
+    if (typeof order.customer === "string") {
+        return order.customer;
+    }
+
+    if (typeof order.client === "string") {
+        return order.client;
+    }
+
+    return order.customerName ??
+        order.clientName ??
+        order.buyerName ??
+        order.userName ??
+        order.customer?.name ??
+        order.client?.name ??
+        order.buyer?.name ??
+        "Customer";
+}
+
+
+function getCropName(order) {
+    if (typeof order.crop === "string") {
+        return order.crop;
+    }
+
+    if (typeof order.product === "string") {
+        return order.product;
+    }
+
+    return order.cropName ??
+        order.productName ??
+        order.produceName ??
+        order.product?.name ??
+        order.crop?.name ??
+        "Not specified";
+}
+
+
+function getQuantity(order) {
+    const quantity = order.quantity ??
+        order.orderQuantity ??
+        order.qty ??
+        "";
+
+    if (quantity === "") return "Not specified";
+
+    const unit = order.unit ??
+        order.quantityUnit ??
+        order.product?.unit ??
+        "";
+
+    return String(quantity) + (unit ? " " + unit : "");
+}
+
+
+function getTotalAmount(order) {
+    const amount = order.totalAmount ??
+        order.totalPrice ??
+        order.total ??
+        order.amount ??
+        order.grandTotal ??
+        order.paymentAmount;
+
+    if (amount === undefined || amount === null || amount === "") {
+        return "Not specified";
+    }
+
+    const numericAmount = Number(amount);
+
+    if (Number.isFinite(numericAmount)) {
+        return "₹" + numericAmount.toLocaleString("en-IN", {
+            maximumFractionDigits: 2
+        });
+    }
+
+    return String(amount);
+}
+
+
+function getOrderStatus(order) {
+    const status = order.status ??
+        order.orderStatus ??
+        order.deliveryStatus ??
+        "Pending";
+
+    const normalized = String(status).toLowerCase();
+
+    const matchingStatus = ORDER_STATUSES.find(
+        item => item.toLowerCase() === normalized
+    );
+
+    return matchingStatus || "Pending";
+}
+
+
+function renderOrders() {
+    const result = readOrders();
+    const orders = result.orders;
+
+    orderTableBody.innerHTML = "";
+
+    if (orders.length === 0) {
+        orderTableBody.innerHTML = `
+            <tr>
+                <td colspan="7" style="padding: 30px;">
+                    No orders found.
+                </td>
+            </tr>
+        `;
+        return;
+    }
+
+    orders.forEach(function (order, index) {
+        const row = document.createElement("tr");
+        const currentStatus = getOrderStatus(order);
+
+        const statusOptions = ORDER_STATUSES.map(function (status) {
+            return `
+                <option value="${status}"
+                    ${status === currentStatus ? "selected" : ""}>
+                    ${status}
+                </option>
+            `;
+        }).join("");
+
+        row.innerHTML = `
+            <td>${escapeHTML(getOrderId(order, index))}</td>
+            <td>${escapeHTML(getCustomerName(order))}</td>
+            <td>${escapeHTML(getCropName(order))}</td>
+            <td>${escapeHTML(getQuantity(order))}</td>
+            <td>${escapeHTML(getTotalAmount(order))}</td>
+            <td>
+                <select id="orderStatus-${index}" aria-label="Order status">
+                    ${statusOptions}
+                </select>
+            </td>
+            <td>
+                <button type="button" class="update"
+                    onclick="updateOrder(${index})">
+                    Update
+                </button>
+
+                <button type="button" class="delete"
+                    onclick="deleteOrder(${index})">
+                    Delete
+                </button>
+            </td>
+        `;
+
+        orderTableBody.appendChild(row);
+    });
+}
+
+
+function updateOrder(index) {
+    const result = readOrders();
+    const orders = result.orders;
+    const order = orders[index];
+
+    if (!order) {
+        alert("Order not found. Please refresh the page.");
+        renderOrders();
+        return;
+    }
+
+    const statusSelect = document.getElementById("orderStatus-" + index);
+
+    if (!statusSelect) return;
+
+    const newStatus = statusSelect.value;
+
+    /*
+     * Preserve all existing order fields.
+     * Update the status property already used by the order, when possible.
+     */
+    const updatedOrder = { ...order };
+
+    if ("orderStatus" in updatedOrder && !("status" in updatedOrder)) {
+        updatedOrder.orderStatus = newStatus;
+    } else if ("deliveryStatus" in updatedOrder &&
+               !("status" in updatedOrder)) {
+        updatedOrder.deliveryStatus = newStatus;
+    } else {
+        updatedOrder.status = newStatus;
+    }
+
+    orders[index] = updatedOrder;
+
+    if (saveOrders(orders, result.key)) {
+        alert("Order status updated to: " + newStatus);
+        renderOrders();
+    }
+}
+
+
+function deleteOrder(index) {
+    const result = readOrders();
+    const orders = result.orders;
+    const order = orders[index];
+
+    if (!order) {
+        alert("Order not found. Please refresh the page.");
+        renderOrders();
+        return;
+    }
+
+    const orderId = getOrderId(order, index);
+
+    if (!confirm("Are you sure you want to delete order " + orderId + "?")) {
+        return;
+    }
+
+    orders.splice(index, 1);
+
+    if (saveOrders(orders, result.key)) {
+        alert("Order deleted successfully.");
+        renderOrders();
+    }
+}
+
+
+/* Load real saved orders when the page opens. */
+renderOrders();
+</script>
+<script src="backend/frontend-api.js"></script>
+<script src="farmxt-auth.js"></script>
+<script src="farmxt-features.js"></script>
+<script src="chatbot.js"></script>
+</body>
+</html>

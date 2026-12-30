@@ -1,0 +1,327 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Post Requirement | FarmXT</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="page-post_requirement">
+
+<main class="container">
+
+    <a href="bulk_buyer_dashboard.html" aria-label="Back to buyer dashboard">
+        <img src="logo.jpg" class="logo" alt="FarmXT Logo">
+    </a>
+
+    <h1>📋 Post Crop Requirement</h1>
+
+    <p class="subtitle">
+        Tell FarmXT farmers what crops and quantities your business needs.
+    </p>
+
+    <form id="requirementForm">
+
+        <div class="form-group">
+            <label for="cropNeeded">🌾 Crop Needed</label>
+            <input
+                type="text"
+                id="cropNeeded"
+                name="cropNeeded"
+                placeholder="Example: Wheat, Rice, Tomato"
+                maxlength="100"
+                required>
+        </div>
+
+        <div class="form-group">
+            <label for="quantity">📦 Quantity Required</label>
+            <input
+                type="text"
+                id="quantity"
+                name="quantity"
+                placeholder="Example: 500 Kg, 2 Tons"
+                maxlength="50"
+                required>
+        </div>
+
+        <div class="form-group">
+            <label for="deliveryLocation">📍 Delivery Location</label>
+            <input
+                type="text"
+                id="deliveryLocation"
+                name="deliveryLocation"
+                placeholder="Enter delivery location"
+                maxlength="150"
+                required>
+        </div>
+
+        <div class="form-group">
+            <label for="deliveryDate">📅 Required Date</label>
+            <input
+                type="date"
+                id="deliveryDate"
+                name="deliveryDate"
+                required>
+        </div>
+
+        <div class="form-group">
+            <label for="requirement">📝 Requirement Details</label>
+            <textarea
+                id="requirement"
+                name="requirement"
+                placeholder="Describe quality, packaging, delivery requirements, etc."
+                maxlength="2000"
+                required></textarea>
+        </div>
+
+        <div class="buttons">
+            <a href="bulk_buyer_dashboard.html" class="btn back-btn">
+                ← Back
+            </a>
+
+            <button type="submit" id="submitButton" class="btn">
+                📢 Post Requirement
+            </button>
+        </div>
+
+        <p id="formMessage" role="status" aria-live="polite"></p>
+
+    </form>
+
+    <div class="note">
+        <strong>Privacy:</strong>
+        Your requirement will be available to eligible FarmXT farmers.
+        Your mobile number and email address are not displayed in this listing.
+    </div>
+
+</main>
+
+<script>
+"use strict";
+
+const STORAGE_KEY = "bulkBuyerRequirements";
+
+const form = document.getElementById("requirementForm");
+const submitButton = document.getElementById("submitButton");
+const formMessage = document.getElementById("formMessage");
+const deliveryDateInput = document.getElementById("deliveryDate");
+
+let submitting = false;
+
+/* =====================================
+   LOCALSTORAGE HELPERS
+===================================== */
+
+function readStorage(key) {
+    try {
+        const value = localStorage.getItem(key);
+
+        if (value === null) {
+            return null;
+        }
+
+        return JSON.parse(value);
+    } catch (error) {
+        console.error("Unable to read localStorage:", error);
+        return null;
+    }
+}
+
+function saveStorage(key, value) {
+    try {
+        localStorage.setItem(key, JSON.stringify(value));
+        return true;
+    } catch (error) {
+        console.error("Unable to save localStorage:", error);
+        return false;
+    }
+}
+
+/* =====================================
+   CHECK BUYER LOGIN
+===================================== */
+
+function getCurrentBuyer() {
+    const buyer = readStorage("currentBulkBuyer");
+
+    if (
+        !buyer ||
+        typeof buyer !== "object" ||
+        !buyer.id
+    ) {
+        return null;
+    }
+
+    return buyer;
+}
+
+const buyer = getCurrentBuyer();
+
+if (!buyer) {
+    alert("Please log in as a bulk buyer first.");
+    window.location.replace("bulk_buyer_login.html");
+}
+
+/* =====================================
+   SET MINIMUM DELIVERY DATE
+===================================== */
+
+function getLocalDateString() {
+    const now = new Date();
+
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+
+    return `${year}-${month}-${day}`;
+}
+
+deliveryDateInput.min = getLocalDateString();
+
+/* =====================================
+   GENERATE UNIQUE REQUIREMENT ID
+===================================== */
+
+function generateRequirementId(requirements) {
+    let id;
+
+    do {
+        id = "REQ_" + Date.now() + "_" +
+            Math.random().toString(36).slice(2, 8);
+    } while (
+        requirements.some(item =>
+            item && String(item.id) === id
+        )
+    );
+
+    return id;
+}
+
+/* =====================================
+   POST REQUIREMENT
+===================================== */
+
+form.addEventListener("submit", function (event) {
+    event.preventDefault();
+
+    if (submitting) {
+        return;
+    }
+
+    if (!buyer) {
+        alert("Your buyer session has expired. Please log in again.");
+        window.location.replace("bulk_buyer_login.html");
+        return;
+    }
+
+    const cropNeeded =
+        document.getElementById("cropNeeded").value.trim();
+
+    const quantity =
+        document.getElementById("quantity").value.trim();
+
+    const deliveryLocation =
+        document.getElementById("deliveryLocation").value.trim();
+
+    const deliveryDate =
+        deliveryDateInput.value;
+
+    const requirement =
+        document.getElementById("requirement").value.trim();
+
+    if (
+        !cropNeeded ||
+        !quantity ||
+        !deliveryLocation ||
+        !deliveryDate ||
+        !requirement
+    ) {
+        formMessage.textContent = "Please complete all required fields.";
+        return;
+    }
+
+    if (deliveryDate < getLocalDateString()) {
+        formMessage.textContent =
+            "The required date cannot be earlier than today.";
+        return;
+    }
+
+    if (!form.reportValidity()) {
+        return;
+    }
+
+    /*
+     * Preserve the existing FarmXT storage key and records.
+     * If the stored value is invalid, stop rather than overwrite it.
+     */
+    const existingValue = readStorage(STORAGE_KEY);
+
+    if (
+        existingValue !== null &&
+        !Array.isArray(existingValue)
+    ) {
+        formMessage.textContent =
+            "Requirement storage contains invalid data. Existing data was not changed.";
+        return;
+    }
+
+    const requirements = Array.isArray(existingValue)
+        ? existingValue
+        : [];
+
+    const newRequirement = {
+        id: generateRequirementId(requirements),
+
+        buyerId: buyer.id,
+
+        businessName:
+            buyer.businessName ||
+            buyer.companyName ||
+            buyer.name ||
+            "Bulk Buyer",
+
+        cropNeeded: cropNeeded,
+        quantity: quantity,
+        deliveryLocation: deliveryLocation,
+        deliveryDate: deliveryDate,
+        requirement: requirement,
+
+        status: "Open",
+
+        createdAt: new Date().toISOString()
+    };
+
+    submitting = true;
+    submitButton.disabled = true;
+    submitButton.textContent = "Saving...";
+
+    requirements.push(newRequirement);
+
+    if (!saveStorage(STORAGE_KEY, requirements)) {
+        submitting = false;
+        submitButton.disabled = false;
+        submitButton.textContent = "📢 Post Requirement";
+
+        formMessage.textContent =
+            "Unable to save your requirement. Check browser storage and try again.";
+        return;
+    }
+
+    formMessage.textContent = "Requirement saved successfully.";
+
+    alert("Requirement posted successfully!");
+
+    window.location.href = "bulk_buyer_dashboard.html";
+});
+</script>
+<script src="backend/frontend-api.js"></script>
+<script src="farmxt-auth.js"></script>
+<script src="farmxt-features.js"></script>
+<script src="chatbot.js"></script>
+</body>
+</html>

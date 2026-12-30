@@ -1,0 +1,327 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Manage Farmers | FarmXT</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="page-manage_farmers">
+
+<header class="navbar">
+    <div class="logo-section">
+        <img src="logo.jpg" class="logo" alt="FarmXT Logo">
+        <h2>FarmXT Admin</h2>
+    </div>
+
+    <a href="admin_dashboard.html" class="back-btn">⬅ Dashboard</a>
+</header>
+
+<section class="heading">
+    <h1>👨‍🌾 Manage Farmers</h1>
+    <p>View, edit and remove registered farmers.</p>
+</section>
+
+<div class="table-container">
+    <table id="farmerTable">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Village</th>
+                <th>Main Crop</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+
+        <tbody id="farmerBody">
+            <tr>
+                <td colspan="5">Loading farmers...</td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="footer">
+    © <span id="currentYear"></span> FarmXT Admin Panel
+</div>
+
+<script>
+"use strict";
+
+/*
+ * Reads registered farmers from localStorage.
+ * Mobile numbers are retained in storage but never displayed.
+ *
+ * farmxtFarmers is the key used in the FarmXT farmer registration flow.
+ * "farmers" is included for compatibility with older pages.
+ */
+
+const FARMER_STORAGE_KEYS = ["farmxtFarmers", "farmers"];
+
+const farmerBody = document.getElementById("farmerBody");
+
+document.getElementById("currentYear").textContent =
+    new Date().getFullYear();
+
+
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, function (character) {
+        const entities = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        };
+
+        return entities[character];
+    });
+}
+
+
+function readFarmers() {
+    for (const key of FARMER_STORAGE_KEYS) {
+        const storedData = localStorage.getItem(key);
+
+        if (storedData !== null) {
+            try {
+                const parsedData = JSON.parse(storedData);
+
+                if (Array.isArray(parsedData)) {
+                    return {
+                        key: key,
+                        farmers: parsedData
+                    };
+                }
+            } catch (error) {
+                console.error("Unable to read farmers from " + key, error);
+            }
+        }
+    }
+
+    return {
+        key: FARMER_STORAGE_KEYS[0],
+        farmers: []
+    };
+}
+
+
+function saveFarmers(farmers, storageKey) {
+    try {
+        localStorage.setItem(storageKey, JSON.stringify(farmers));
+        return true;
+    } catch (error) {
+        console.error("Unable to save farmer records:", error);
+        alert("Unable to save changes in localStorage.");
+        return false;
+    }
+}
+
+
+function getFarmerId(farmer, index) {
+    return farmer.id ??
+        farmer.farmerId ??
+        ("FARMER-" + (index + 1));
+}
+
+
+function getFarmerName(farmer) {
+    return farmer.name ??
+        farmer.fullName ??
+        farmer.farmerName ??
+        "";
+}
+
+
+function getFarmerVillage(farmer) {
+    return farmer.village ??
+        farmer.address?.village ??
+        farmer.location ??
+        "";
+}
+
+
+function getFarmerCrop(farmer) {
+    if (typeof farmer.crop === "string") {
+        return farmer.crop;
+    }
+
+    if (typeof farmer.mainCrop === "string") {
+        return farmer.mainCrop;
+    }
+
+    if (typeof farmer.produceType === "string") {
+        return farmer.produceType;
+    }
+
+    if (Array.isArray(farmer.crops)) {
+        return farmer.crops
+            .map(crop => typeof crop === "string"
+                ? crop
+                : crop.name ?? crop.cropName ?? "")
+            .filter(Boolean)
+            .join(", ");
+    }
+
+    return farmer.crop?.name ??
+        farmer.crop?.cropName ??
+        "";
+}
+
+
+function displayFarmers() {
+    const result = readFarmers();
+    const farmers = result.farmers;
+
+    farmerBody.innerHTML = "";
+
+    if (farmers.length === 0) {
+        farmerBody.innerHTML = `
+            <tr>
+                <td colspan="5" style="padding: 30px;">
+                    No farmers have registered yet.
+                </td>
+            </tr>
+        `;
+        return;
+    }
+
+    farmers.forEach(function (farmer, index) {
+        const row = document.createElement("tr");
+
+        row.innerHTML = `
+            <td>${escapeHTML(getFarmerId(farmer, index))}</td>
+            <td>${escapeHTML(getFarmerName(farmer) || "Not provided")}</td>
+            <td>${escapeHTML(getFarmerVillage(farmer) || "Not provided")}</td>
+            <td>${escapeHTML(getFarmerCrop(farmer) || "Not provided")}</td>
+            <td>
+                <button type="button" class="edit"
+                    onclick="editFarmer(${index})">Edit</button>
+
+                <button type="button" class="delete"
+                    onclick="deleteFarmer(${index})">Delete</button>
+            </td>
+        `;
+
+        farmerBody.appendChild(row);
+    });
+}
+
+
+function editFarmer(index) {
+    const result = readFarmers();
+    const farmers = result.farmers;
+    const farmer = farmers[index];
+
+    if (!farmer) {
+        alert("Farmer not found. Please refresh the page.");
+        displayFarmers();
+        return;
+    }
+
+    const currentName = getFarmerName(farmer);
+    const currentVillage = getFarmerVillage(farmer);
+    const currentCrop = getFarmerCrop(farmer);
+
+    const newName = prompt("Enter farmer name:", currentName);
+
+    if (newName === null) return;
+
+    if (!newName.trim()) {
+        alert("Farmer name cannot be empty.");
+        return;
+    }
+
+    const newVillage = prompt("Enter village:", currentVillage);
+
+    if (newVillage === null) return;
+
+    const newCrop = prompt("Enter main crop:", currentCrop);
+
+    if (newCrop === null) return;
+
+    // Preserve all existing fields, including the private mobile number.
+    const updatedFarmer = { ...farmer };
+
+    if ("fullName" in updatedFarmer && !("name" in updatedFarmer)) {
+        updatedFarmer.fullName = newName.trim();
+    } else if ("farmerName" in updatedFarmer &&
+               !("name" in updatedFarmer)) {
+        updatedFarmer.farmerName = newName.trim();
+    } else {
+        updatedFarmer.name = newName.trim();
+    }
+
+    if (updatedFarmer.address &&
+        typeof updatedFarmer.address === "object") {
+        updatedFarmer.address = {
+            ...updatedFarmer.address,
+            village: newVillage.trim()
+        };
+    } else if ("location" in updatedFarmer &&
+               !("village" in updatedFarmer)) {
+        updatedFarmer.location = newVillage.trim();
+    } else {
+        updatedFarmer.village = newVillage.trim();
+    }
+
+    if ("mainCrop" in updatedFarmer &&
+        !("crop" in updatedFarmer)) {
+        updatedFarmer.mainCrop = newCrop.trim();
+    } else if ("produceType" in updatedFarmer &&
+               !("crop" in updatedFarmer)) {
+        updatedFarmer.produceType = newCrop.trim();
+    } else {
+        updatedFarmer.crop = newCrop.trim();
+    }
+
+    farmers[index] = updatedFarmer;
+
+    if (saveFarmers(farmers, result.key)) {
+        alert("Farmer updated successfully.");
+        displayFarmers();
+    }
+}
+
+
+function deleteFarmer(index) {
+    const result = readFarmers();
+    const farmers = result.farmers;
+    const farmer = farmers[index];
+
+    if (!farmer) {
+        alert("Farmer not found. Please refresh the page.");
+        displayFarmers();
+        return;
+    }
+
+    const farmerName = getFarmerName(farmer) || "this farmer";
+
+    if (!confirm("Are you sure you want to delete " + farmerName + "?")) {
+        return;
+    }
+
+    farmers.splice(index, 1);
+
+    if (saveFarmers(farmers, result.key)) {
+        alert("Farmer deleted successfully.");
+        displayFarmers();
+    }
+}
+
+
+/* Load registered farmers when the page opens. */
+displayFarmers();
+</script>
+<script src="backend/frontend-api.js"></script>
+<script src="farmxt-auth.js"></script>
+<script src="farmxt-features.js"></script>
+<script src="chatbot.js"></script>
+</body>
+</html>

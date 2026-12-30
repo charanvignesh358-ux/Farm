@@ -1,0 +1,399 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Payment | FarmXT</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="page-payment">
+
+<header class="navbar">
+    <div class="logo-section">
+        <img src="logo.jpg" class="logo" alt="FarmXT Logo">
+        <h2>FarmXT</h2>
+    </div>
+
+    <nav>
+        <a href="client_dashboard.html">Dashboard</a>
+        <a href="market_place.html">Marketplace</a>
+        <a href="my_orders.html">My Orders</a>
+        <a href="client_profile.html">Profile</a>
+        <a href="final.html" class="logout" id="logoutLink">Logout</a>
+    </nav>
+</header>
+
+<main class="payment-section">
+    <div class="payment-card">
+        <h1>Payment</h1>
+        <p id="paymentMessage" aria-live="polite">
+            Review your order amount and choose a payment method.
+        </p>
+
+        <form id="paymentForm">
+            <label for="paymentMethod">Payment Method</label>
+            <select id="paymentMethod" name="paymentMethod" required>
+                <option value="">Select Payment Method</option>
+                <option value="UPI">UPI</option>
+                <option value="Debit Card">Debit Card</option>
+                <option value="Credit Card">Credit Card</option>
+                <option value="Net Banking">Net Banking</option>
+                <option value="Cash on Delivery">Cash on Delivery</option>
+            </select>
+
+            <label for="amount">Amount (₹)</label>
+            <input
+                type="number"
+                id="amount"
+                name="amount"
+                min="0.01"
+                step="0.01"
+                placeholder="Enter amount"
+                required
+            >
+
+            <p id="amountNote">
+                Confirm the amount shown for your order before continuing.
+            </p>
+
+            <button type="submit" id="payButton">
+                Record Payment
+            </button>
+        </form>
+
+        <p id="paymentStatus" role="status" aria-live="polite"></p>
+    </div>
+</main>
+
+<footer>
+    © <span id="year"></span> FarmXT | Payment
+</footer>
+
+<script>
+"use strict";
+
+const PAYMENT_KEY = "farmxtPayments";
+const ORDER_KEYS = ["farmxtOrders", "orders", "farmxt_orders"];
+
+const form = document.getElementById("paymentForm");
+const methodInput = document.getElementById("paymentMethod");
+const amountInput = document.getElementById("amount");
+const message = document.getElementById("paymentMessage");
+const paymentStatus = document.getElementById("paymentStatus");
+const payButton = document.getElementById("payButton");
+
+document.getElementById("year").textContent = new Date().getFullYear();
+
+/* ------------------------------
+   LOCALSTORAGE HELPERS
+------------------------------ */
+
+function readStorage(key) {
+    try {
+        const value = localStorage.getItem(key);
+        return value === null ? null : JSON.parse(value);
+    } catch (error) {
+        console.error("Unable to read " + key, error);
+        return null;
+    }
+}
+
+function saveStorage(key, value) {
+    try {
+        localStorage.setItem(key, JSON.stringify(value));
+        return true;
+    } catch (error) {
+        console.error("Unable to save " + key, error);
+        return false;
+    }
+}
+
+/* ------------------------------
+   CURRENT CUSTOMER
+------------------------------ */
+
+function getCurrentClient() {
+    const client = readStorage("currentClient");
+
+    if (!client || typeof client !== "object" || !client.id) {
+        return null;
+    }
+
+    return client;
+}
+
+const currentClient = getCurrentClient();
+
+if (!currentClient) {
+    window.location.replace("client_login.html");
+}
+
+/* ------------------------------
+   FIND PENDING ORDER
+------------------------------ */
+
+function getOrderId(order) {
+    return order?.id ??
+           order?.orderId ??
+           order?.orderID ??
+           "";
+}
+
+function getOrderOwnerId(order) {
+    return order?.clientId ??
+           order?.customerId ??
+           order?.userId ??
+           order?.buyerId ??
+           order?.client?.id ??
+           order?.customer?.id ??
+           order?.user?.id ??
+           order?.buyer?.id ??
+           null;
+}
+
+function belongsToCurrentClient(order) {
+    const ownerId = getOrderOwnerId(order);
+
+    return currentClient &&
+        ownerId !== null &&
+        String(ownerId) === String(currentClient.id);
+}
+
+function getOrderStorage() {
+    for (const key of ORDER_KEYS) {
+        const orders = readStorage(key);
+
+        if (Array.isArray(orders) && orders.length > 0) {
+            return { key, orders };
+        }
+    }
+
+    for (const key of ORDER_KEYS) {
+        const orders = readStorage(key);
+
+        if (Array.isArray(orders)) {
+            return { key, orders };
+        }
+    }
+
+    return { key: "farmxtOrders", orders: [] };
+}
+
+let orderStorage = getOrderStorage();
+
+const selectedOrderId = localStorage.getItem("selectedOrderId") || "";
+const selectedProduct = readStorage("selectedProduct");
+
+let pendingOrder = null;
+
+if (selectedOrderId) {
+    pendingOrder = orderStorage.orders.find(order =>
+        String(getOrderId(order)) === String(selectedOrderId) &&
+        belongsToCurrentClient(order)
+    ) || null;
+}
+
+/*
+ * Use the selected order amount first.
+ * If there is no selected order, try the selected product amount.
+ * Never invent an amount.
+ */
+function getOrderAmount(order) {
+    if (!order) return null;
+
+    const amount =
+        order.totalAmount ??
+        order.totalPrice ??
+        order.amount ??
+        order.total ??
+        null;
+
+    if (amount === null || amount === "") return null;
+
+    const value = Number(amount);
+    return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+function getProductAmount(product) {
+    if (!product || typeof product !== "object") return null;
+
+    const amount =
+        product.totalAmount ??
+        product.totalPrice ??
+        product.amount ??
+        product.price ??
+        null;
+
+    if (amount === null || amount === "") return null;
+
+    const value = Number(amount);
+    return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+const existingAmount =
+    getOrderAmount(pendingOrder) ??
+    getProductAmount(selectedProduct);
+
+if (existingAmount !== null) {
+    amountInput.value = existingAmount.toFixed(2);
+    amountInput.readOnly = true;
+    message.textContent = "The amount was loaded from your selected order or product.";
+} else {
+    message.textContent =
+        "No order amount was found. Enter the correct amount for testing.";
+}
+
+/* ------------------------------
+   RECORD PAYMENT
+------------------------------ */
+
+form.addEventListener("submit", function (event) {
+    event.preventDefault();
+
+    if (!currentClient) {
+        window.location.replace("client_login.html");
+        return;
+    }
+
+    const method = methodInput.value;
+    const amount = Number(amountInput.value);
+
+    if (!method) {
+        paymentStatus.textContent = "Please select a payment method.";
+        return;
+    }
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+        paymentStatus.textContent = "Enter a valid amount greater than zero.";
+        return;
+    }
+
+    /*
+     * This page only records a local testing entry.
+     * It does not contact a payment provider or charge money.
+     */
+    if (method !== "Cash on Delivery") {
+        const proceed = confirm(
+            "This is a frontend testing mode. No real payment will be processed. " +
+            "Record this payment as a test entry?"
+        );
+
+        if (!proceed) return;
+    }
+
+    const payments = readStorage(PAYMENT_KEY);
+
+    if (payments !== null && !Array.isArray(payments)) {
+        paymentStatus.textContent =
+            "Payment storage has an invalid format. Please check your local data.";
+        return;
+    }
+
+    const paymentRecords = Array.isArray(payments) ? payments : [];
+
+    const paymentId =
+        "PAY_" + Date.now() + "_" +
+        Math.random().toString(36).slice(2, 8);
+
+    const paymentRecord = {
+        id: paymentId,
+        clientId: currentClient.id,
+        orderId: pendingOrder ? getOrderId(pendingOrder) : "",
+        amount: amount,
+        paymentMethod: method,
+        paymentStatus: method === "Cash on Delivery"
+            ? "Pending Collection"
+            : "Test Record Only",
+        createdAt: new Date().toISOString()
+    };
+
+    paymentRecords.push(paymentRecord);
+
+    if (!saveStorage(PAYMENT_KEY, paymentRecords)) {
+        paymentStatus.textContent =
+            "Unable to save payment information. Please check browser storage.";
+        return;
+    }
+
+    /*
+     * Link the payment record to the matching order, if available.
+     */
+    if (pendingOrder) {
+        const updatedOrders = orderStorage.orders.map(order => {
+            if (
+                String(getOrderId(order)) === String(getOrderId(pendingOrder)) &&
+                belongsToCurrentClient(order)
+            ) {
+                return {
+                    ...order,
+                    paymentMethod: method,
+                    paymentStatus: method === "Cash on Delivery"
+                        ? "Pending Collection"
+                        : "Test Record Only",
+                    paymentId: paymentId
+                };
+            }
+
+            return order;
+        });
+
+        if (!saveStorage(orderStorage.key, updatedOrders)) {
+            /*
+             * Payment entry already exists, so do not create a duplicate
+             * payment if the user retries immediately.
+             */
+            paymentStatus.textContent =
+                "Payment test entry was saved, but the order could not be updated. Check local storage.";
+            return;
+        }
+    }
+
+    /*
+     * Save a small confirmation object for the success page.
+     * Do not store card numbers, PINs, CVVs, or banking passwords.
+     */
+    if (!saveStorage("farmxtLastPayment", {
+        paymentId: paymentId,
+        orderId: pendingOrder ? getOrderId(pendingOrder) : "",
+        amount: amount,
+        paymentMethod: method,
+        paymentStatus: paymentRecord.paymentStatus,
+        createdAt: paymentRecord.createdAt
+    })) {
+        paymentStatus.textContent =
+            "The payment entry was recorded, but confirmation data could not be saved.";
+        return;
+    }
+
+    payButton.disabled = true;
+    payButton.textContent = "Recorded";
+
+    paymentStatus.textContent =
+        "Test payment record saved. Opening confirmation page...";
+
+    window.location.href = "post_success.html";
+});
+
+/* ------------------------------
+   LOGOUT
+------------------------------ */
+
+document.getElementById("logoutLink").addEventListener("click", function () {
+    localStorage.removeItem("currentClient");
+    localStorage.removeItem("userType");
+    localStorage.removeItem("selectedProduct");
+    localStorage.removeItem("selectedOrderId");
+    localStorage.removeItem("selectedOrder");
+});
+</script>
+<script src="backend/frontend-api.js"></script>
+<script src="farmxt-auth.js"></script>
+<script src="farmxt-features.js"></script>
+<script src="chatbot.js"></script>
+</body>
+</html>

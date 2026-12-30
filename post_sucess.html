@@ -1,0 +1,410 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Order Confirmation | FarmXT</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="page-post_sucess">
+
+<main class="container">
+
+    <img src="logo.jpg" class="logo" alt="FarmXT Logo">
+
+    <div class="check" aria-hidden="true">✅</div>
+
+    <h1 id="pageHeading">Order Confirmation</h1>
+
+    <p id="thankYouMessage">
+        Thank you for choosing FarmXT.
+    </p>
+
+    <p id="confirmationMessage" aria-live="polite">
+        Loading your confirmation details...
+    </p>
+
+    <section id="confirmationDetails" hidden>
+        <h2>Confirmation Details</h2>
+
+        <p id="orderIdRow" hidden>
+            <strong>Order ID:</strong>
+            <span id="orderId"></span>
+        </p>
+
+        <p id="productRow" hidden>
+            <strong>Product:</strong>
+            <span id="productName"></span>
+        </p>
+
+        <p id="quantityRow" hidden>
+            <strong>Quantity:</strong>
+            <span id="quantity"></span>
+        </p>
+
+        <p id="amountRow" hidden>
+            <strong>Amount:</strong>
+            <span id="amount"></span>
+        </p>
+
+        <p id="paymentMethodRow" hidden>
+            <strong>Payment Method:</strong>
+            <span id="paymentMethod"></span>
+        </p>
+
+        <p id="paymentStatusRow" hidden>
+            <strong>Payment Status:</strong>
+            <span id="paymentStatus"></span>
+        </p>
+
+        <p id="dateRow" hidden>
+            <strong>Date:</strong>
+            <span id="confirmationDate"></span>
+        </p>
+    </section>
+
+    <a href="market_place.html" class="btn">
+        Continue Shopping
+    </a>
+
+    <p>
+        <a href="my_orders.html">View My Orders</a>
+    </p>
+
+</main>
+
+<script>
+"use strict";
+
+const ORDER_KEYS = [
+    "farmxtOrders",
+    "orders",
+    "farmxt_orders"
+];
+
+function readStorage(key) {
+    try {
+        const value = localStorage.getItem(key);
+        return value === null ? null : JSON.parse(value);
+    } catch (error) {
+        console.error("Unable to read " + key, error);
+        return null;
+    }
+}
+
+function getCurrentClient() {
+    const client = readStorage("currentClient");
+
+    return client && typeof client === "object" && client.id
+        ? client
+        : null;
+}
+
+function getOrderId(order) {
+    return order?.id ??
+           order?.orderId ??
+           order?.orderID ??
+           "";
+}
+
+function getOwnerId(order) {
+    return order?.clientId ??
+           order?.customerId ??
+           order?.userId ??
+           order?.buyerId ??
+           order?.client?.id ??
+           order?.customer?.id ??
+           order?.user?.id ??
+           order?.buyer?.id ??
+           null;
+}
+
+function belongsToClient(order, client) {
+    const ownerId = getOwnerId(order);
+
+    return client &&
+        ownerId !== null &&
+        String(ownerId) === String(client.id);
+}
+
+function getProductName(order) {
+    if (!order) return "";
+
+    const product = order.product;
+    const crop = order.crop;
+
+    if (typeof order.productName === "string") {
+        return order.productName;
+    }
+
+    if (typeof order.cropName === "string") {
+        return order.cropName;
+    }
+
+    if (product && typeof product === "object") {
+        return product.name ?? product.productName ?? "";
+    }
+
+    if (crop && typeof crop === "object") {
+        return crop.name ?? crop.cropName ?? "";
+    }
+
+    if (typeof product === "string") return product;
+    if (typeof crop === "string") return crop;
+
+    return "";
+}
+
+function getQuantity(order) {
+    if (!order) return "";
+
+    const value = order.quantity ?? order.orderQuantity;
+
+    if (value === undefined || value === null || value === "") {
+        return "";
+    }
+
+    const unit = order.unit ?? order.quantityUnit ?? "";
+
+    return String(value) + (unit ? " " + unit : "");
+}
+
+function getAmount(record) {
+    if (!record) return "";
+
+    const value =
+        record.totalAmount ??
+        record.totalPrice ??
+        record.amount ??
+        record.total ??
+        record.price;
+
+    if (value === undefined || value === null || value === "") {
+        return "";
+    }
+
+    const numericValue = Number(value);
+
+    return Number.isFinite(numericValue)
+        ? "₹" + numericValue.toLocaleString("en-IN", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        })
+        : "";
+}
+
+function formatDate(value) {
+    if (!value) return "";
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) return "";
+
+    return date.toLocaleString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit"
+    });
+}
+
+function showValue(rowId, valueId, value) {
+    if (value === undefined || value === null || value === "") {
+        return;
+    }
+
+    document.getElementById(valueId).textContent = String(value);
+    document.getElementById(rowId).hidden = false;
+}
+
+function getLatestOrder(client) {
+    const selectedOrderId =
+        localStorage.getItem("selectedOrderId") || "";
+
+    for (const key of ORDER_KEYS) {
+        const orders = readStorage(key);
+
+        if (!Array.isArray(orders)) continue;
+
+        const ownedOrders = orders.filter(order =>
+            belongsToClient(order, client)
+        );
+
+        if (selectedOrderId) {
+            const selectedOrder = ownedOrders.find(order =>
+                String(getOrderId(order)) === String(selectedOrderId)
+            );
+
+            if (selectedOrder) {
+                return selectedOrder;
+            }
+        }
+
+        const sortedOrders = ownedOrders.slice().sort((a, b) => {
+            const dateA = new Date(
+                a.createdAt ?? a.orderDate ?? a.date ?? 0
+            ).getTime();
+
+            const dateB = new Date(
+                b.createdAt ?? b.orderDate ?? b.date ?? 0
+            ).getTime();
+
+            return dateB - dateA;
+        });
+
+        if (sortedOrders.length) {
+            return sortedOrders[0];
+        }
+    }
+
+    return null;
+}
+
+function initializeConfirmation() {
+    const client = getCurrentClient();
+
+    const lastPayment = readStorage("farmxtLastPayment");
+
+    const order = getLatestOrder(client);
+
+    const selectedProduct = readStorage("selectedProduct");
+
+    const heading = document.getElementById("pageHeading");
+    const message = document.getElementById("confirmationMessage");
+    const details = document.getElementById("confirmationDetails");
+
+    if (order) {
+        heading.textContent = "Order Placed Successfully!";
+        message.textContent =
+            "Your order has been recorded. You can view its latest status in My Orders.";
+
+        details.hidden = false;
+
+        showValue("orderIdRow", "orderId", getOrderId(order));
+        showValue("productRow", "productName", getProductName(order));
+        showValue("quantityRow", "quantity", getQuantity(order));
+
+        const orderAmount = getAmount(order);
+        const paymentMatchesOrder =
+            lastPayment &&
+            lastPayment.orderId &&
+            String(lastPayment.orderId) === String(getOrderId(order));
+
+        showValue(
+            "amountRow",
+            "amount",
+            orderAmount || (
+                paymentMatchesOrder ? getAmount(lastPayment) : ""
+            )
+        );
+
+        if (paymentMatchesOrder) {
+            showValue(
+                "paymentMethodRow",
+                "paymentMethod",
+                lastPayment.paymentMethod
+            );
+
+            showValue(
+                "paymentStatusRow",
+                "paymentStatus",
+                lastPayment.paymentStatus
+            );
+
+            showValue(
+                "dateRow",
+                "confirmationDate",
+                formatDate(lastPayment.createdAt)
+            );
+        } else {
+            showValue(
+                "paymentMethodRow",
+                "paymentMethod",
+                order.paymentMethod
+            );
+
+            showValue(
+                "paymentStatusRow",
+                "paymentStatus",
+                order.paymentStatus
+            );
+
+            showValue(
+                "dateRow",
+                "confirmationDate",
+                formatDate(
+                    order.createdAt ?? order.orderDate ?? order.date
+                )
+            );
+        }
+
+        return;
+    }
+
+    /*
+     * If an order has not been created yet, do not claim that
+     * a completed order exists.
+     */
+    if (lastPayment && client &&
+        String(lastPayment.clientId) === String(client.id)) {
+
+        heading.textContent = "Payment Record Found";
+
+        message.textContent =
+            "A payment record was saved, but a matching order was not found. " +
+            "Please check My Orders before assuming the order is confirmed.";
+
+        details.hidden = false;
+
+        showValue("orderIdRow", "orderId", lastPayment.orderId);
+        showValue("amountRow", "amount", getAmount(lastPayment));
+
+        showValue(
+            "paymentMethodRow",
+            "paymentMethod",
+            lastPayment.paymentMethod
+        );
+
+        showValue(
+            "paymentStatusRow",
+            "paymentStatus",
+            lastPayment.paymentStatus
+        );
+
+        showValue(
+            "dateRow",
+            "confirmationDate",
+            formatDate(lastPayment.createdAt)
+        );
+
+        return;
+    }
+
+    if (selectedProduct && typeof selectedProduct === "object") {
+        heading.textContent = "Confirmation Details Unavailable";
+
+        message.textContent =
+            "A product was selected, but no saved order was found. " +
+            "Please complete the checkout process or check My Orders.";
+
+        return;
+    }
+
+    heading.textContent = "No Recent Order Found";
+
+    message.textContent =
+        "We couldn't find a recent order for this account. " +
+        "If you have just placed an order, check My Orders for its status.";
+}
+
+initializeConfirmation();
+</script>
+<script src="chatbot.js"></script>
+</body>
+</html>

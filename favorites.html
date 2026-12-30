@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Favorites | FarmXT</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+
+    
+<link rel="stylesheet" href="style.css">
+</head>
+
+<body class="page-favorites">
+
+
+<!-- ===== NAVBAR ===== -->
+
+<header class="navbar">
+
+    <div class="logo-section">
+
+        <img src="logo.jpg" class="logo">
+
+        <h2>FarmXT</h2>
+
+    </div>
+
+    <a href="market_place.html" class="back-btn">
+        ⬅ Marketplace
+    </a>
+
+</header>
+
+
+<!-- ===== PAGE HEADING ===== -->
+
+<section class="heading">
+
+    <h1>❤️ My Favorites</h1>
+
+    <p>
+        Manage your favorite products and favorite farmers.
+    </p>
+
+</section>
+
+
+<!-- ================================================= -->
+<!--              FAVORITE PRODUCTS                    -->
+<!-- ================================================= -->
+
+<section class="favorite-section">
+
+    <h2 class="section-title">
+        ❤️ Favorite Products
+    </h2>
+
+    <div
+        id="favoriteContainer"
+        class="container">
+    </div>
+
+</section>
+
+
+<hr class="section-divider">
+
+
+<!-- ================================================= -->
+<!--              FAVORITE FARMERS                     -->
+<!-- ================================================= -->
+
+<section class="favorite-section">
+
+    <h2 class="section-title">
+        👨‍🌾 Favorite Farmers
+    </h2>
+
+    <div
+        id="farmerContainer"
+        class="container">
+    </div>
+
+</section>
+
+
+<!-- ===== FOOTER ===== -->
+
+<footer class="footer">
+
+    <p>
+        © 2026 FarmXT | Connecting Farmers and Buyers
+    </p>
+
+</footer>
+<script>
+
+
+"use strict";
+
+/* ==========================================
+   FARMXT FAVOURITES
+   Uses the same client-specific storage keys
+   as the Marketplace.
+========================================== */
+
+/* GET LOGGED-IN CLIENT */
+
+function getLoggedInClient() {
+    try {
+        const stored = localStorage.getItem("currentClient");
+        return stored ? JSON.parse(stored) : null;
+    } catch (error) {
+        console.error("Unable to read client:", error);
+        return null;
+    }
+}
+
+function getClientId(client) {
+    if (!client) return null;
+
+    return client.id ||
+        client.clientId ||
+        client.customerId ||
+        client.email ||
+        client.username ||
+        null;
+}
+
+const client = getLoggedInClient();
+const clientId = getClientId(client);
+
+const favoriteContainer =
+    document.getElementById("favoriteContainer");
+
+const farmerContainer =
+    document.getElementById("farmerContainer");
+
+/* STORAGE KEYS */
+
+const productStorageKey = clientId
+    ? "favorites_" + clientId
+    : null;
+
+const farmerStorageKey = clientId
+    ? "favoriteFarmers_" + clientId
+    : null;
+
+/* READ STORAGE */
+
+function readFavorites(key) {
+    if (!key) return [];
+
+    try {
+        const data = JSON.parse(
+            localStorage.getItem(key)
+        );
+
+        return Array.isArray(data) ? data : [];
+    } catch (error) {
+        console.error("Unable to read favorites:", error);
+        return [];
+    }
+}
+
+let favorites = readFavorites(productStorageKey);
+let favoriteFarmers = readFavorites(farmerStorageKey);
+
+/* ==========================================
+   DISPLAY FAVORITE PRODUCTS
+========================================== */
+
+function displayFavorites() {
+    if (!favoriteContainer) return;
+
+    favoriteContainer.innerHTML = "";
+
+    if (!clientId) {
+        favoriteContainer.innerHTML = `
+            <div class="empty">
+                Please log in as a Client to view your
+                Favorite Products.
+                <br><br>
+                <a href="client_login.html">Login</a>
+            </div>
+        `;
+        return;
+    }
+
+    if (favorites.length === 0) {
+        favoriteContainer.innerHTML = `
+            <div class="empty">
+                No Favorite Products Yet.
+                <br><br>
+                Go to the Marketplace and add products
+                to your favorites.
+            </div>
+        `;
+        return;
+    }
+
+    favorites.forEach(function(product, index) {
+        const card = document.createElement("div");
+        card.className = "card product-card";
+
+        const image = document.createElement("img");
+        image.src = product.image || "default.jpg";
+        image.alt = product.name || "Product";
+        image.onerror = function() {
+            this.style.display = "none";
+        };
+
+        const name = document.createElement("h3");
+        name.textContent = product.name || "Unnamed Product";
+
+        const farmer = document.createElement("p");
+        farmer.textContent =
+            "Farmer: " + (product.farmer || "FarmXT Farmer");
+
+        const price = document.createElement("div");
+        price.className = "price";
+        price.textContent =
+            product.price !== null && product.price !== ""
+                ? "₹" + product.price + " / Kg"
+                : "Price unavailable";
+
+        const buyButton = document.createElement("button");
+        buyButton.className = "buy-btn";
+        buyButton.textContent = "Buy Now";
+        buyButton.addEventListener("click", function() {
+            buyProduct(index);
+        });
+
+        const removeButton = document.createElement("button");
+        removeButton.className = "remove-btn";
+        removeButton.textContent = "Remove";
+        removeButton.addEventListener("click", function() {
+            removeFavorite(index);
+        });
+
+        card.append(
+            image,
+            name,
+            farmer,
+            price,
+            buyButton,
+            removeButton
+        );
+
+        favoriteContainer.appendChild(card);
+    });
+}
+
+/* REMOVE FAVORITE PRODUCT */
+
+function removeFavorite(index) {
+    favorites.splice(index, 1);
+
+    localStorage.setItem(
+        productStorageKey,
+        JSON.stringify(favorites)
+    );
+
+    displayFavorites();
+}
+
+/* BUY FAVORITE PRODUCT */
+
+function buyProduct(index) {
+    const product = favorites[index];
+
+    if (!product) return;
+
+    localStorage.setItem(
+        "selectedProduct",
+        JSON.stringify({
+            ...product,
+            id: product.productId
+        })
+    );
+
+    window.location.href = "buy.html";
+}
+
+/* ==========================================
+   DISPLAY FAVORITE FARMERS
+========================================== */
+
+function displayFavoriteFarmers() {
+    if (!farmerContainer) return;
+
+    farmerContainer.innerHTML = "";
+
+    if (!clientId) {
+        farmerContainer.innerHTML = `
+            <div class="empty">
+                Please log in as a Client to view your
+                Favorite Farmers.
+            </div>
+        `;
+        return;
+    }
+
+    if (favoriteFarmers.length === 0) {
+        farmerContainer.innerHTML = `
+            <div class="empty">
+                No Favorite Farmers Yet.
+                <br><br>
+                Go to the Marketplace and favorite a farmer.
+            </div>
+        `;
+        return;
+    }
+
+    favoriteFarmers.forEach(function(farmer, index) {
+        const card = document.createElement("div");
+        card.className = "farmer-card";
+
+        const icon = document.createElement("div");
+        icon.className = "farmer-icon";
+        icon.textContent = "Farmer";
+
+        const name = document.createElement("h3");
+        name.textContent = farmer.name || "FarmXT Farmer";
+
+        const removeButton = document.createElement("button");
+        removeButton.className = "remove-btn";
+        removeButton.textContent = "Remove";
+        removeButton.addEventListener("click", function() {
+            removeFarmer(index);
+        });
+
+        card.append(icon, name, removeButton);
+        farmerContainer.appendChild(card);
+    });
+}
+
+/* REMOVE FAVORITE FARMER */
+
+function removeFarmer(index) {
+    favoriteFarmers.splice(index, 1);
+
+    localStorage.setItem(
+        farmerStorageKey,
+        JSON.stringify(favoriteFarmers)
+    );
+
+    displayFavoriteFarmers();
+}
+
+/* ==========================================
+   INITIALIZE
+========================================== */
+
+displayFavorites();
+displayFavoriteFarmers();
+
+/* Refresh when storage changes in another tab */
+
+window.addEventListener("storage", function(event) {
+    if (
+        event.key === productStorageKey ||
+        event.key === farmerStorageKey
+    ) {
+        favorites = readFavorites(productStorageKey);
+        favoriteFarmers = readFavorites(farmerStorageKey);
+
+        displayFavorites();
+        displayFavoriteFarmers();
+    }
+});</script>
+<script src="backend/frontend-api.js"></script>
+<script src="farmxt-auth.js"></script>
+<script src="farmxt-features.js"></script>
+<script src="chatbot.js"></script>
+</body>
+
+</html>

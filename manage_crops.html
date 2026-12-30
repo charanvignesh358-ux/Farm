@@ -1,0 +1,477 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Manage Crops | FarmXT</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="page-manage_crops">
+
+<header class="navbar">
+    <div class="logo-section">
+        <img src="logo.jpg" class="logo" alt="FarmXT logo">
+        <h2>FarmXT Admin</h2>
+    </div>
+
+    <a href="admin_dashboard.html" class="back-btn">⬅ Dashboard</a>
+</header>
+
+<section class="heading">
+    <h1>🌾 Manage Crops</h1>
+    <p>View, edit and delete crop listings uploaded by farmers.</p>
+</section>
+
+<div class="search-box">
+    <input
+        type="search"
+        id="cropSearch"
+        placeholder="🔍 Search by crop name or crop ID"
+        aria-label="Search crops"
+    >
+</div>
+
+<div class="table-container">
+    <table id="cropTable">
+        <thead>
+            <tr>
+                <th>Crop ID</th>
+                <th>Crop Name</th>
+                <th>Farmer</th>
+                <th>Price (₹/Kg)</th>
+                <th>Quantity (Kg)</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+
+        <tbody id="cropTableBody">
+            <tr>
+                <td colspan="6">Loading crop listings...</td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="footer">
+    © <span id="currentYear"></span> FarmXT Admin Panel
+</div>
+
+<script>
+"use strict";
+
+/* =========================
+   STORAGE CONFIGURATION
+========================= */
+
+const CROP_STORAGE_KEYS = [
+    "farmxtCrops",
+    "farmxtProducts",
+    "products",
+    "crops"
+];
+
+let activeCropStorageKey = "farmxtCrops";
+let cropListings = [];
+
+const cropTableBody = document.getElementById("cropTableBody");
+const cropSearch = document.getElementById("cropSearch");
+
+/* =========================
+   LOCALSTORAGE HELPERS
+========================= */
+
+function readStorage(key) {
+    try {
+        const value = localStorage.getItem(key);
+
+        if (value === null) {
+            return null;
+        }
+
+        return JSON.parse(value);
+    } catch (error) {
+        console.error("Unable to read storage:", key, error);
+        return null;
+    }
+}
+
+function loadCropStorage() {
+    for (const key of CROP_STORAGE_KEYS) {
+        const stored = readStorage(key);
+
+        if (Array.isArray(stored)) {
+            activeCropStorageKey = key;
+            cropListings = stored;
+            return;
+        }
+    }
+
+    activeCropStorageKey = "farmxtCrops";
+    cropListings = [];
+}
+
+function saveCropStorage() {
+    try {
+        localStorage.setItem(
+            activeCropStorageKey,
+            JSON.stringify(cropListings)
+        );
+
+        return true;
+    } catch (error) {
+        console.error("Unable to save crop listings:", error);
+
+        alert(
+            "Unable to save changes in browser storage. " +
+            "Check available storage space and try again."
+        );
+
+        return false;
+    }
+}
+
+/* =========================
+   SAFE DISPLAY HELPERS
+========================= */
+
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, function (character) {
+        return {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        }[character];
+    });
+}
+
+function getCropId(crop, index) {
+    return crop.id ??
+           crop.cropId ??
+           crop.cropID ??
+           crop.productId ??
+           crop.productID ??
+           ("CROP_" + (index + 1));
+}
+
+function getCropName(crop) {
+    const value =
+        crop.cropName ??
+        crop.productName ??
+        crop.name ??
+        (typeof crop.product === "string" ? crop.product : null) ??
+        crop.product?.name ??
+        crop.crop?.name;
+
+    return value || "Unnamed Crop";
+}
+
+function getFarmerName(crop) {
+    const value =
+        crop.farmerName ??
+        crop.uploadedBy ??
+        crop.farmer?.name ??
+        crop.owner?.name;
+
+    return value || "Farmer";
+}
+
+function getCropPrice(crop) {
+    const value =
+        crop.pricePerKg ??
+        crop.pricePerKG ??
+        crop.pricePerUnit ??
+        crop.price ??
+        crop.amount;
+
+    return value ?? "Not specified";
+}
+
+function getCropQuantity(crop) {
+    const value =
+        crop.quantityKg ??
+        crop.quantity ??
+        crop.availableQuantity ??
+        crop.stock;
+
+    return value ?? "Not specified";
+}
+
+/* =========================
+   RENDER CROP TABLE
+========================= */
+
+function renderCrops() {
+    const searchTerm = cropSearch.value.trim().toLowerCase();
+
+    const filteredCrops = cropListings
+        .map(function (crop, index) {
+            return { crop: crop, index: index };
+        })
+        .filter(function (item) {
+            const cropId = String(
+                getCropId(item.crop, item.index)
+            ).toLowerCase();
+
+            const cropName = String(
+                getCropName(item.crop)
+            ).toLowerCase();
+
+            return cropId.includes(searchTerm) ||
+                   cropName.includes(searchTerm);
+        });
+
+    if (filteredCrops.length === 0) {
+        const message = cropListings.length === 0
+            ? "No crop listings found in localStorage."
+            : "No crops match your search.";
+
+        cropTableBody.innerHTML = `
+            <tr>
+                <td colspan="6">${escapeHTML(message)}</td>
+            </tr>
+        `;
+
+        return;
+    }
+
+    cropTableBody.innerHTML = filteredCrops.map(function (item) {
+        const crop = item.crop;
+        const index = item.index;
+
+        return `
+            <tr>
+                <td>${escapeHTML(getCropId(crop, index))}</td>
+                <td>${escapeHTML(getCropName(crop))}</td>
+                <td>${escapeHTML(getFarmerName(crop))}</td>
+                <td>${escapeHTML(getCropPrice(crop))}</td>
+                <td>${escapeHTML(getCropQuantity(crop))}</td>
+                <td>
+                    <button
+                        type="button"
+                        class="edit"
+                        data-action="edit"
+                        data-index="${index}">
+                        Edit
+                    </button>
+
+                    <button
+                        type="button"
+                        class="delete"
+                        data-action="delete"
+                        data-index="${index}">
+                        Delete
+                    </button>
+                </td>
+            </tr>
+        `;
+    }).join("");
+}
+
+/* =========================
+   EDIT CROP
+========================= */
+
+function editCrop(index) {
+    const crop = cropListings[index];
+
+    if (!crop) {
+        alert("Crop listing not found.");
+        return;
+    }
+
+    const newName = prompt(
+        "Edit Crop Name:",
+        getCropName(crop)
+    );
+
+    if (newName === null) return;
+
+    if (!newName.trim()) {
+        alert("Crop name cannot be empty.");
+        return;
+    }
+
+    const newFarmer = prompt(
+        "Edit Farmer Name:",
+        getFarmerName(crop)
+    );
+
+    if (newFarmer === null) return;
+
+    if (!newFarmer.trim()) {
+        alert("Farmer name cannot be empty.");
+        return;
+    }
+
+    const newPrice = prompt(
+        "Edit Price per Kg (₹):",
+        getCropPrice(crop)
+    );
+
+    if (newPrice === null) return;
+
+    if (newPrice.trim() === "" ||
+        !Number.isFinite(Number(newPrice)) ||
+        Number(newPrice) < 0) {
+        alert("Enter a valid non-negative price.");
+        return;
+    }
+
+    const newQuantity = prompt(
+        "Edit Quantity (Kg):",
+        getCropQuantity(crop)
+    );
+
+    if (newQuantity === null) return;
+
+    if (newQuantity.trim() === "" ||
+        !Number.isFinite(Number(newQuantity)) ||
+        Number(newQuantity) < 0) {
+        alert("Enter a valid non-negative quantity.");
+        return;
+    }
+
+    /*
+       Update existing fields where possible.
+       Preserve other crop properties such as image and farmer ID.
+    */
+
+    const updatedCrop = { ...crop };
+
+    if ("cropName" in crop) {
+        updatedCrop.cropName = newName.trim();
+    } else if ("productName" in crop) {
+        updatedCrop.productName = newName.trim();
+    } else if ("name" in crop) {
+        updatedCrop.name = newName.trim();
+    } else {
+        updatedCrop.cropName = newName.trim();
+    }
+
+    if ("farmer" in crop && typeof crop.farmer === "object" &&
+        crop.farmer !== null) {
+        updatedCrop.farmer = {
+            ...crop.farmer,
+            name: newFarmer.trim()
+        };
+    } else if ("farmerName" in crop || !("uploadedBy" in crop)) {
+        updatedCrop.farmerName = newFarmer.trim();
+    } else {
+        updatedCrop.uploadedBy = newFarmer.trim();
+    }
+
+    if ("pricePerKg" in crop) {
+        updatedCrop.pricePerKg = Number(newPrice);
+    } else if ("pricePerKG" in crop) {
+        updatedCrop.pricePerKG = Number(newPrice);
+    } else if ("pricePerUnit" in crop) {
+        updatedCrop.pricePerUnit = Number(newPrice);
+    } else if ("amount" in crop && !("price" in crop)) {
+        updatedCrop.amount = Number(newPrice);
+    } else {
+        updatedCrop.price = Number(newPrice);
+    }
+
+    if ("quantityKg" in crop) {
+        updatedCrop.quantityKg = Number(newQuantity);
+    } else if ("availableQuantity" in crop) {
+        updatedCrop.availableQuantity = Number(newQuantity);
+    } else if ("stock" in crop && !("quantity" in crop)) {
+        updatedCrop.stock = Number(newQuantity);
+    } else {
+        updatedCrop.quantity = Number(newQuantity);
+    }
+
+    const previousCrop = cropListings[index];
+    cropListings[index] = updatedCrop;
+
+    if (!saveCropStorage()) {
+        cropListings[index] = previousCrop;
+        return;
+    }
+
+    renderCrops();
+    alert("Crop details updated successfully.");
+}
+
+/* =========================
+   DELETE CROP
+========================= */
+
+function deleteCrop(index) {
+    const crop = cropListings[index];
+
+    if (!crop) {
+        alert("Crop listing not found.");
+        return;
+    }
+
+    const cropName = getCropName(crop);
+
+    if (!confirm(
+        'Are you sure you want to delete "' + cropName + '"?'
+    )) {
+        return;
+    }
+
+    const removedCrop = cropListings.splice(index, 1)[0];
+
+    if (!saveCropStorage()) {
+        cropListings.splice(index, 0, removedCrop);
+        return;
+    }
+
+    renderCrops();
+    alert("Crop listing deleted successfully.");
+}
+
+/* =========================
+   TABLE ACTIONS
+========================= */
+
+cropTableBody.addEventListener("click", function (event) {
+    const button = event.target.closest("button[data-action]");
+
+    if (!button) return;
+
+    const index = Number(button.dataset.index);
+
+    if (!Number.isInteger(index) ||
+        index < 0 ||
+        index >= cropListings.length) {
+        alert("Invalid crop selection.");
+        return;
+    }
+
+    if (button.dataset.action === "edit") {
+        editCrop(index);
+    } else if (button.dataset.action === "delete") {
+        deleteCrop(index);
+    }
+});
+
+/* =========================
+   SEARCH AND INITIALIZE
+========================= */
+
+cropSearch.addEventListener("input", renderCrops);
+
+document.getElementById("currentYear").textContent =
+    new Date().getFullYear();
+
+loadCropStorage();
+renderCrops();
+</script>
+<script src="backend/frontend-api.js"></script>
+<script src="farmxt-auth.js"></script>
+<script src="farmxt-features.js"></script>
+<script src="chatbot.js"></script>
+</body>
+</html>

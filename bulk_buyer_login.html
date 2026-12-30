@@ -1,0 +1,299 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Bulk Buyer Login | FarmXT</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="page-bulk_buyer_login">
+
+<div class="login-box">
+
+    <img src="logo.jpg" class="logo" alt="FarmXT Logo">
+
+    <h2>🏪 Bulk Buyer Login</h2>
+
+    <p class="subtitle">Login using Mobile OTP</p>
+
+    <form id="loginForm" autocomplete="off">
+
+        <label for="mobile">Mobile Number</label>
+
+        <input
+            type="text"
+            id="mobile"
+            name="mobile"
+            maxlength="10"
+            minlength="10"
+            inputmode="numeric"
+            pattern="[0-9]{10}"
+            placeholder="Enter 10-digit mobile number"
+            required>
+
+        <button type="button" id="sendOtp">Send OTP</button>
+
+        <div id="otpSection" style="display:none;">
+
+            <label for="otp">Enter OTP</label>
+
+            <input
+                type="text"
+                id="otp"
+                maxlength="6"
+                inputmode="numeric"
+                pattern="[0-9]{6}"
+                placeholder="Enter 6-digit OTP">
+
+            <div class="timer" id="timer"></div>
+
+            <button type="submit">Verify OTP &amp; Login</button>
+
+        </div>
+
+    </form>
+
+    <div class="links">
+
+        <p>
+            New Bulk Buyer?
+            <a href="bulk_buyer_signup.html">Create Account</a>
+        </p>
+
+        <p>
+            <a href="final.html">🏠 Back to Home</a>
+        </p>
+
+    </div>
+
+</div>
+
+<script>
+"use strict";
+
+/* =========================================
+   ELEMENTS
+========================================= */
+
+const loginForm = document.getElementById("loginForm");
+const mobileInput = document.getElementById("mobile");
+const sendOtpButton = document.getElementById("sendOtp");
+const otpSection = document.getElementById("otpSection");
+const otpInput = document.getElementById("otp");
+const timerDisplay = document.getElementById("timer");
+
+let generatedOTP = "";
+let otpExpiry = 0;
+let timer = null;
+let currentMobile = "";
+
+/* =========================================
+   MOBILE INPUT
+========================================= */
+
+mobileInput.addEventListener("input", function () {
+    this.value = this.value.replace(/\D/g, "").slice(0, 10);
+});
+
+/* =========================================
+   OTP INPUT
+========================================= */
+
+otpInput.addEventListener("input", function () {
+    this.value = this.value.replace(/\D/g, "").slice(0, 6);
+});
+
+/* =========================================
+   READ SAVED BULK BUYERS
+========================================= */
+
+function getBulkBuyers() {
+    try {
+        const stored = localStorage.getItem("bulkBuyers");
+        const buyers = stored ? JSON.parse(stored) : [];
+
+        return Array.isArray(buyers) ? buyers : null;
+    } catch (error) {
+        console.error("Unable to read bulk buyer accounts:", error);
+        return null;
+    }
+}
+
+/* =========================================
+   STOP TIMER
+========================================= */
+
+function stopTimer() {
+    if (timer !== null) {
+        clearInterval(timer);
+        timer = null;
+    }
+}
+
+/* =========================================
+   SEND DEMO OTP
+========================================= */
+
+sendOtpButton.addEventListener("click", function () {
+
+    const mobile = mobileInput.value.trim();
+
+    if (!/^[6-9]\d{9}$/.test(mobile)) {
+        alert("Enter a valid 10-digit mobile number starting with 6–9.");
+        mobileInput.focus();
+        return;
+    }
+
+    const bulkBuyers = getBulkBuyers();
+
+    if (bulkBuyers === null) {
+        alert("Unable to read saved accounts. Check your browser storage.");
+        return;
+    }
+
+    const buyer = bulkBuyers.find(function (item) {
+        return item.mobile === mobile;
+    });
+
+    if (!buyer) {
+        generatedOTP = "";
+        otpExpiry = 0;
+        otpSection.style.display = "none";
+
+        alert("No Bulk Buyer account found. Please sign up first.");
+        return;
+    }
+
+    // Stop any previous countdown.
+    stopTimer();
+
+    // Generate a six-digit demo OTP.
+    generatedOTP = String(
+        Math.floor(100000 + Math.random() * 900000)
+    );
+
+    currentMobile = mobile;
+    otpExpiry = Date.now() + 30 * 1000;
+
+    otpInput.value = "";
+    otpSection.style.display = "block";
+
+    sendOtpButton.disabled = true;
+
+    // Demo only: the OTP is displayed locally, not sent by SMS.
+    alert("Demo OTP: " + generatedOTP);
+
+    function updateTimer() {
+        const remaining = Math.max(
+            0,
+            Math.ceil((otpExpiry - Date.now()) / 1000)
+        );
+
+        if (remaining <= 0) {
+            stopTimer();
+
+            generatedOTP = "";
+            otpExpiry = 0;
+
+            sendOtpButton.disabled = false;
+            timerDisplay.textContent = "OTP expired. Please request a new OTP.";
+            return;
+        }
+
+        timerDisplay.textContent = "OTP expires in " + remaining + " seconds";
+    }
+
+    updateTimer();
+    timer = setInterval(updateTimer, 1000);
+});
+
+/* =========================================
+   VERIFY OTP AND LOGIN
+========================================= */
+
+loginForm.addEventListener("submit", function (event) {
+
+    event.preventDefault();
+
+    const mobile = mobileInput.value.trim();
+    const enteredOTP = otpInput.value.trim();
+
+    if (!generatedOTP || Date.now() >= otpExpiry) {
+        stopTimer();
+
+        generatedOTP = "";
+        otpExpiry = 0;
+
+        sendOtpButton.disabled = false;
+
+        alert("OTP has expired. Please request a new OTP.");
+        return;
+    }
+
+    if (mobile !== currentMobile) {
+        alert("Mobile number changed. Please request a new OTP.");
+        return;
+    }
+
+    if (!/^\d{6}$/.test(enteredOTP)) {
+        alert("Please enter the six-digit OTP.");
+        otpInput.focus();
+        return;
+    }
+
+    if (enteredOTP !== generatedOTP) {
+        alert("Invalid OTP. Please try again.");
+        return;
+    }
+
+    // Re-read storage so a removed account cannot log in.
+    const bulkBuyers = getBulkBuyers();
+
+    if (bulkBuyers === null) {
+        alert("Unable to read saved accounts.");
+        return;
+    }
+
+    const buyer = bulkBuyers.find(function (item) {
+        return item.mobile === mobile;
+    });
+
+    if (!buyer) {
+        stopTimer();
+        generatedOTP = "";
+        otpExpiry = 0;
+
+        alert("Account not found. Please sign up again.");
+        return;
+    }
+
+    try {
+        localStorage.setItem("userType", "BulkBuyer");
+        localStorage.setItem("currentBulkBuyer", JSON.stringify(buyer));
+
+        stopTimer();
+
+        generatedOTP = "";
+        otpExpiry = 0;
+
+        alert("Bulk Buyer login successful!");
+
+        // Keep this destination consistent with your actual project filename.
+        window.location.href = "bulk_buyer_dashboard.html";
+
+    } catch (error) {
+        console.error("Unable to save login session:", error);
+        alert("Unable to save your login session in browser storage.");
+    }
+});
+</script>
+<script src="backend/frontend-api.js"></script>
+<script src="farmxt-auth.js"></script>
+<script src="chatbot.js"></script>
+</body>
+</html>

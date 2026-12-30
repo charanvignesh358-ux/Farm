@@ -1,0 +1,328 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>FarmXT Produce Type</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
+          rel="stylesheet">
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="page-produce_type">
+
+    <div class="container">
+
+        <img src="logo.jpg" alt="FarmXT Logo" class="logo">
+
+        <h1>🌾 FarmXT Product Listing</h1>
+
+        <form id="productForm">
+
+            <label for="farmer">Farmer Name:</label>
+            <input type="text" id="farmer" readonly>
+
+            <label for="product">Product Name:</label>
+            <input
+                type="text"
+                id="product"
+                placeholder="Enter product name"
+                maxlength="100"
+                required
+            >
+
+            <label for="price">Price (₹ per Kg):</label>
+            <input
+                type="number"
+                id="price"
+                placeholder="Enter price"
+                min="0.01"
+                max="1000000"
+                step="0.01"
+                required
+            >
+
+            <label for="produceType">Select Produce Type:</label>
+            <select id="produceType" required>
+                <option value="Organic">Organic</option>
+                <option value="Natural Farming">Natural Farming</option>
+                <option value="Conventional">Conventional</option>
+            </select>
+
+            <label for="cropImage">Crop Photo:</label>
+            <input
+                type="file"
+                id="cropImage"
+                accept="image/jpeg,image/png,image/webp"
+                required
+            >
+
+            <p id="imageHelp">
+                Upload a JPG, PNG, or WebP image up to 2 MB.
+            </p>
+
+            <button type="submit" id="submitButton">
+                🌱 Submit Product
+            </button>
+
+        </form>
+
+        <h2>Product Details</h2>
+        <div id="result" role="status" aria-live="polite"></div>
+
+    </div>
+
+    <script>
+        (() => {
+            "use strict";
+
+            const FARMER_KEY = "currentFarmer";
+            const CROP_STORAGE_KEY = "crops";
+            const MAX_IMAGE_SIZE = 2 * 1024 * 1024;
+
+            const form = document.getElementById("productForm");
+            const farmerInput = document.getElementById("farmer");
+            const productInput = document.getElementById("product");
+            const priceInput = document.getElementById("price");
+            const produceTypeInput = document.getElementById("produceType");
+            const imageInput = document.getElementById("cropImage");
+            const submitButton = document.getElementById("submitButton");
+            const result = document.getElementById("result");
+
+            let currentFarmer = null;
+
+            function getCurrentFarmer() {
+                try {
+                    const storedFarmer = localStorage.getItem(FARMER_KEY);
+
+                    if (!storedFarmer) {
+                        return null;
+                    }
+
+                    const farmer = JSON.parse(storedFarmer);
+
+                    if (!farmer || !farmer.id || !farmer.name) {
+                        return null;
+                    }
+
+                    return farmer;
+                } catch (error) {
+                    return null;
+                }
+            }
+
+            function loadCrops() {
+                try {
+                    const storedCrops = localStorage.getItem(CROP_STORAGE_KEY);
+
+                    if (!storedCrops) {
+                        return [];
+                    }
+
+                    const crops = JSON.parse(storedCrops);
+
+                    return Array.isArray(crops) ? crops : null;
+                } catch (error) {
+                    return null;
+                }
+            }
+
+            function showMessage(message, isError = false) {
+                result.replaceChildren();
+
+                const messageElement = document.createElement("p");
+                messageElement.textContent = message;
+                messageElement.style.color = isError ? "#ff8080" : "#90ee90";
+
+                result.appendChild(messageElement);
+            }
+
+            function displaySavedProduct(crop) {
+                result.replaceChildren();
+
+                const title = document.createElement("h3");
+                title.textContent = "🌱 Product Added Successfully";
+
+                const image = document.createElement("img");
+                image.src = crop.image;
+                image.alt = crop.product + " crop";
+                image.style.width = "180px";
+                image.style.height = "140px";
+                image.style.objectFit = "cover";
+                image.style.borderRadius = "15px";
+                image.style.marginBottom = "15px";
+
+                const details = document.createElement("div");
+
+                const values = [
+                    ["Farmer Name: ", crop.farmerName],
+                    ["Product: ", crop.product],
+                    ["Price: ", "₹" + Number(crop.price).toFixed(2) + " per Kg"],
+                    ["Produce Type: ", crop.produceType],
+                    ["Listing ID: ", crop.id]
+                ];
+
+                values.forEach(([label, value]) => {
+                    const line = document.createElement("p");
+                    const strong = document.createElement("strong");
+
+                    strong.textContent = label;
+                    line.appendChild(strong);
+                    line.appendChild(document.createTextNode(String(value)));
+                    details.appendChild(line);
+                });
+
+                result.appendChild(title);
+                result.appendChild(image);
+                result.appendChild(details);
+
+                const redirectMessage = document.createElement("p");
+                redirectMessage.textContent =
+                    "Opening featured listings in 2 seconds...";
+                result.appendChild(redirectMessage);
+            }
+
+            function initializePage() {
+                currentFarmer = getCurrentFarmer();
+
+                if (!currentFarmer) {
+                    alert("Please log in as a farmer first.");
+                    window.location.href = "farmer_login.html";
+                    return;
+                }
+
+                farmerInput.value = currentFarmer.name;
+            }
+
+            function saveProduct(crop) {
+                const crops = loadCrops();
+
+                if (crops === null) {
+                    showMessage(
+                        "Unable to read saved products. Please check your browser storage.",
+                        true
+                    );
+                    return false;
+                }
+
+                crops.push(crop);
+
+                try {
+                    localStorage.setItem(CROP_STORAGE_KEY, JSON.stringify(crops));
+                    return true;
+                } catch (error) {
+                    showMessage(
+                        "Unable to save the product. Browser storage may be full. Try a smaller image.",
+                        true
+                    );
+                    return false;
+                }
+            }
+
+            form.addEventListener("submit", function (event) {
+                event.preventDefault();
+
+                currentFarmer = getCurrentFarmer();
+
+                if (!currentFarmer) {
+                    alert("Your farmer session has expired. Please log in again.");
+                    window.location.href = "farmer_login.html";
+                    return;
+                }
+
+                const product = productInput.value.trim();
+                const price = Number(priceInput.value);
+                const produceType = produceTypeInput.value;
+                const imageFile = imageInput.files[0];
+
+                if (!product) {
+                    showMessage("Please enter a product name.", true);
+                    productInput.focus();
+                    return;
+                }
+
+                if (
+                    !Number.isFinite(price) ||
+                    price <= 0 ||
+                    price > 1000000
+                ) {
+                    showMessage("Enter a valid price greater than ₹0.", true);
+                    priceInput.focus();
+                    return;
+                }
+
+                if (!imageFile) {
+                    showMessage("Please upload a crop photo.", true);
+                    return;
+                }
+
+                const allowedTypes = [
+                    "image/jpeg",
+                    "image/png",
+                    "image/webp"
+                ];
+
+                if (!allowedTypes.includes(imageFile.type)) {
+                    showMessage("Please upload a JPG, PNG, or WebP image.", true);
+                    return;
+                }
+
+                if (imageFile.size > MAX_IMAGE_SIZE) {
+                    showMessage("Image size must not exceed 2 MB.", true);
+                    return;
+                }
+
+                submitButton.disabled = true;
+                submitButton.textContent = "Saving Product...";
+
+                const reader = new FileReader();
+
+                reader.onload = function () {
+                    const crop = {
+                        id: "CROP_" + Date.now() + "_" +
+                            Math.random().toString(36).slice(2, 8),
+
+                        farmerId: String(currentFarmer.id),
+                        farmerName: String(currentFarmer.name),
+                        product: product,
+                        price: price,
+                        produceType: produceType,
+                        image: reader.result,
+                        createdAt: new Date().toISOString(),
+                        status: "Active"
+                    };
+
+                    if (saveProduct(crop)) {
+                        displaySavedProduct(crop);
+                        form.reset();
+                        farmerInput.value = currentFarmer.name;
+
+                        setTimeout(function () {
+                            window.location.href = "featured_listings.html";
+                        }, 2000);
+                    }
+
+                    submitButton.disabled = false;
+                    submitButton.textContent = "🌱 Submit Product";
+                };
+
+                reader.onerror = function () {
+                    showMessage("Unable to read the selected image. Please try again.", true);
+                    submitButton.disabled = false;
+                    submitButton.textContent = "🌱 Submit Product";
+                };
+
+                reader.readAsDataURL(imageFile);
+            });
+
+            initializePage();
+        })();
+    </script>
+<script src="chatbot.js"></script>
+</body>
+</html>

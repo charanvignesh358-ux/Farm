@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Free Vegetables Corner | FarmXT</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="page-free-vegetables">
+<header class="main-header">
+
+    <div class="brand">
+        <img src="logo.jpg" alt="V2V Tech Logo">
+        <h1>FarmXT</h1>
+    </div>
+
+    <nav id="freeVegetablesNav" class="main-navigation">
+    </nav>
+
+</header>
+<main class="free-page">
+    <section class="free-hero">
+        <h1>Free Vegetables Corner</h1>
+        <p>Good food should not go to waste. Farmers can share surplus vegetables, and Clients and Bulk Buyers can request them.</p>
+    </section>
+
+    <div id="farmerView" hidden>
+<section class="free-vegetables-dashboard" id="freeVegetablesDashboard">
+    <div class="section-title">
+        <h2>🥬 Free Vegetables Corner</h2>
+        <p>Share surplus vegetables with people who need them.</p>
+    </div>
+
+    <div class="card free-vegetable-form-card">
+        <h2 id="freeFormTitle">Post Free Vegetables</h2>
+
+        <form id="freeVegetableForm">
+            <label for="freeVegetableName">Vegetable Name *</label>
+            <input id="freeVegetableName" type="text"
+                   maxlength="60" required
+                   placeholder="e.g. Tomatoes">
+
+            <label for="freeVegetableQuantity">Available Quantity *</label>
+            <input id="freeVegetableQuantity" type="number"
+                   min="0.1" step="0.1" required
+                   placeholder="e.g. 5">
+
+            <label for="freeVegetableUnit">Unit *</label>
+            <select id="freeVegetableUnit" required>
+                <option value="kg">Kilograms (kg)</option>
+                <option value="g">Grams (g)</option>
+                <option value="bunch">Bunches</option>
+                <option value="pieces">Pieces</option>
+            </select>
+
+            <label for="freeVegetablePickup">Pickup Location *</label>
+            <input id="freeVegetablePickup" type="text"
+                   maxlength="150" required
+                   placeholder="Enter pickup area or location">
+
+            <label for="freeVegetableDate">Pickup Date *</label>
+            <input id="freeVegetableDate" type="date" required>
+
+            <label for="freeVegetableTime">Pickup Time *</label>
+            <input id="freeVegetableTime" type="time" required>
+
+            <label for="freeVegetableImage">Vegetable Image *</label>
+            <input id="freeVegetableImage" type="file"
+                   accept="image/jpeg,image/png,image/webp"
+                   required>
+            <small>JPG, PNG or WebP. Maximum image size: 2 MB.</small>
+
+            <div id="freeVegetableImagePreview"></div>
+            <p id="freeVegetableFormMessage" role="status"></p>
+
+            <button type="submit" class="btn" id="freeVegetableSubmit">
+                Post Listing
+            </button>
+            <button type="button" class="btn secondary"
+                    id="cancelFreeVegetableEdit" hidden>
+                Cancel Edit
+            </button>
+        </form>
+    </div>
+
+    <div class="free-vegetable-manage-list">
+        <h2>My Free Vegetable Listings</h2>
+        <div id="farmerFreeVegetableListings"></div>
+    </div>
+
+    <div class="free-vegetable-requests">
+        <h2>Client &amp; Bulk Buyer Requests</h2>
+        <p>Review requests from Clients and Bulk Buyers for your free vegetable listings.</p>
+        <div id="farmerFreeVegetableRequests"></div>
+    </div>
+</section>
+    </div>
+
+    <div id="buyerView" hidden>
+        <section class="free-panel">
+            <h2>Available Free Vegetables</h2>
+            <p class="free-detail">Choose a listing and request the quantity you need.</p>
+            <div id="availableFreeVegetables" class="free-grid"><div class="free-empty">Loading available vegetables...</div></div>
+        </section>
+        <section class="free-panel">
+            <h2>My Requests</h2>
+            <p class="free-detail">Check request progress and pickup details.</p>
+            <div id="myFreeVegetableRequests" class="free-grid"><div class="free-empty">Loading your requests...</div></div>
+        </section>
+    </div>
+    <p class="free-footer-note">FarmXT Free Vegetables Corner · Share more, waste less.</p>
+</main>
+<footer class="footer">
+    <p>© 2026 FarmXT. Connecting Farmers &amp; Buyers Directly.</p>
+    <p><a href="contact.html">Contact</a> | <a href="transparency.html">Transparency</a> | <a href="community_network.html">Community</a></p>
+</footer>
+<script>
+(function () {
+    "use strict";
+    const LISTINGS_KEY = "farmxtFreeVegetableListings";
+    const REQUESTS_KEY = "farmxtFreeVegetableRequests";
+    const $ = id => document.getElementById(id);
+
+    function readArray(key) {
+        try { const value = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(value) ? value : []; }
+        catch (error) { console.error("FarmXT storage read error", key, error); return []; }
+    }
+    function saveArray(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+        catch (error) { showMessage("Your browser could not save this change. Storage may be full.", true); return false; }
+    }
+    function readObject(key) { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch (_) { return null; } }
+    function escapeHTML(value) {
+        return String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+    }
+    function showMessage(message, isError) {
+        const box = $("freePageMessage"); box.textContent = message; box.classList.toggle("error", Boolean(isError)); box.style.display = message ? "block" : "none";
+    }
+    function accountId(account) { return account ? String(account.id ?? account.farmerId ?? account.userId ?? account.user_id ?? account.mobile ?? account.mobileNumber ?? "") : ""; }
+    function accountName(account, fallback) { return account ? (account.name || account.fullName || account.clientName || account.businessName || account.username || fallback) : fallback; }
+
+    // Website login sessions used by the existing FarmXT pages.
+    const farmer = readObject("currentFarmer");
+    const client = readObject("currentClient");
+    const bulkBuyer = readObject("currentBulkBuyer") || readObject("currentBulkbuyer") || readObject("currentBulkBuyerData");
+    const genericUser = readObject("currentUser") || readObject("loggedInUser");
+    const userType = String(localStorage.getItem("userType") || (genericUser && genericUser.role) || "").toLowerCase();
+    let role = farmer ? "Farmer" : client ? "Client" : bulkBuyer ? "Bulk Buyer" :
+        (userType.includes("farmer") ? "Farmer" : userType.includes("bulk") ? "Bulk Buyer" : userType.includes("client") ? "Client" : "");
+    let account = role === "Farmer" ? farmer : role === "Client" ? client : role === "Bulk Buyer" ? (bulkBuyer || genericUser) : null;
+    if (!role || !account) {
+        alert("Please log in to your FarmXT account first.");
+        window.location.href = role === "Farmer" ? "farmer_login.html" : "final.html";
+        return;
+    }
+    const currentId = accountId(account);
+    const currentName = accountName(account, role);
+    const farmerView = $("farmerView");
+    const buyerView = $("buyerView");
+    const nav = $("freeVegetablesNav");
+    if (role === "Farmer") {
+        farmerView.hidden = false;
+        nav.innerHTML = '<a href="farmer_dashboard.html">Dashboard</a><a href="farmer_transportation.html">Transportation</a><a href="profit_calculation_system.html">Profit Calculator</a><a href="free_vegetables.html" aria-current="page">Free Vegetables</a><a href="final.html" id="freeLogout" class="logout">Logout</a>';
+    } else {
+        buyerView.hidden = false;
+        const dashboard = role === "Client" ? "client_dashboard.html" : "bulk_buyer_dashboard.html";
+        const marketplace = role === "Client" ? "market_place.html" : "market_place.html";
+        nav.innerHTML = `<a href="${dashboard}">Dashboard</a><a href="${marketplace}">Marketplace</a><a href="my_orders.html">My Orders</a><a href="free_vegetables.html" aria-current="page">Free Vegetables</a><a href="final.html" id="freeLogout" class="logout">Logout</a>`;
+    }
+
+    function isAvailable(listing) { return String(listing.status || "Available").toLowerCase() === "available" && Number(listing.quantity) > 0; }
+    function formatDate(value) {
+        if (!value) return "Not specified";
+        const date = new Date(String(value) + (String(value).length === 10 ? "T00:00:00" : ""));
+        return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString();
+    }
+
+    // BUYER VIEW: Clients and Bulk Buyers share the same listings and request collection.
+    function renderListings() {
+        const container = $("availableFreeVegetables");
+        const listings = readArray(LISTINGS_KEY).filter(isAvailable);
+        if (!listings.length) { container.innerHTML = '<div class="free-empty">No free vegetables are available right now. Please check again later.</div>'; return; }
+        container.innerHTML = listings.map(listing => {
+            const image = listing.image || listing.imageData || "";
+            const imageMarkup = image ? `<img class="free-card-image" src="${escapeHTML(image)}" alt="${escapeHTML(listing.vegetableName || "Free vegetable")}" loading="lazy">` : '<div class="free-card-image">Free vegetables</div>';
+            return `<article class="free-card">${imageMarkup}<div class="free-card-body">
+                <span class="free-status" data-status="Available">Available</span>
+                <h3>${escapeHTML(listing.vegetableName || listing.name || "Free vegetables")}</h3>
+                <p class="free-detail">Available quantity: <strong>${escapeHTML(listing.quantity)} ${escapeHTML(listing.unit || "")}</strong></p>
+                <p class="free-detail">Pickup: ${escapeHTML(listing.pickupLocation || listing.pickup || "Contact farmer through FarmXT")}</p>
+                <p class="free-detail">Pickup date: ${escapeHTML(formatDate(listing.pickupDate))}</p>
+                <p class="free-detail">Pickup time: ${escapeHTML(listing.pickupTime || "Confirm with farmer")}</p>
+                <p class="free-detail">Shared by: ${escapeHTML(listing.farmerName || "FarmXT Farmer")}</p>
+                <div class="free-quantity-row"><label for="request-qty-${escapeHTML(listing.id)}">Quantity you need</label>
+                <input id="request-qty-${escapeHTML(listing.id)}" type="number" min="0.01" step="any" max="${escapeHTML(listing.quantity)}" value="${escapeHTML(Math.min(1, Number(listing.quantity)))}" data-quantity-for="${escapeHTML(listing.id)}"></div>
+                <div class="free-card-actions"><button type="button" class="free-btn" data-action="request" data-listing-id="${escapeHTML(listing.id)}">Request Vegetables</button></div>
+            </div></article>`;
+        }).join("");
+    }
+    function requestBelongsToCurrent(request) {
+        const storedRole = String(request.requesterRole || (request.bulkBuyerId != null ? "Bulk Buyer" : "Client")).toLowerCase();
+        if (storedRole !== role.toLowerCase()) return false;
+        const storedId = role === "Client" ? request.clientId : request.bulkBuyerId;
+        if (currentId) return String(storedId ?? request.requesterId ?? "") === currentId;
+        const storedName = role === "Client" ? request.clientName : request.bulkBuyerName;
+        return String(storedName || request.requesterName || "") === currentName;
+    }
+    function renderBuyerRequests() {
+        const container = $("myFreeVegetableRequests");
+        const requests = readArray(REQUESTS_KEY).filter(requestBelongsToCurrent);
+        if (!requests.length) { container.innerHTML = '<div class="free-empty">You have not requested any free vegetables yet.</div>'; return; }
+        const listings = readArray(LISTINGS_KEY);
+        requests.sort((a,b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+        container.innerHTML = requests.map(request => {
+            const listing = listings.find(item => String(item.id) === String(request.listingId));
+            const name = request.vegetableName || (listing && (listing.vegetableName || listing.name)) || "Free vegetables";
+            const status = request.status || "Pending";
+            const canCancel = status === "Pending" || status === "Accepted";
+            const pickup = (status === "Accepted" || status === "Collected") && listing ? `
+                <div class="free-pickup-details" style="margin-top:14px;padding:14px;border-radius:12px;background:rgba(168,85,247,.12);border:1px solid rgba(168,85,247,.35);">
+                    <h4 style="margin:0 0 8px;">Pickup Details</h4>
+                    <p class="free-detail"><strong>Farmer:</strong> ${escapeHTML(listing.farmerName || "FarmXT Farmer")}</p>
+                    <p class="free-detail"><strong>Pickup location:</strong> ${escapeHTML(listing.pickupLocation || listing.pickup || "Please check with the farmer")}</p>
+                    <p class="free-detail"><strong>Pickup date:</strong> ${escapeHTML(formatDate(listing.pickupDate))}</p>
+                    <p class="free-detail"><strong>Pickup time:</strong> ${escapeHTML(listing.pickupTime || "Please confirm with the farmer")}</p>
+                    <p class="free-detail">Please visit the pickup location on the listed date and collect the approved quantity. The vegetables are free; no payment is required.</p>
+                </div>` : "";
+            return `<article class="free-card"><div class="free-card-body"><span class="free-status" data-status="${escapeHTML(status)}">${escapeHTML(status)}</span><h3>${escapeHTML(name)}</h3>
+                <p class="free-detail">Requested quantity: <strong>${escapeHTML(request.quantity)} ${escapeHTML(request.unit || (listing && listing.unit) || "")}</strong></p>
+                <p class="free-detail">Request date: ${escapeHTML(formatDate(request.createdDate))}</p>${pickup}
+                ${status === "Pending" ? '<p class="free-detail">Waiting for the farmer to review your request.</p>' : ""}
+                ${status === "Rejected" ? '<p class="free-detail">The farmer could not approve this request. You can request another available listing.</p>' : ""}
+                ${status === "Collected" ? '<p class="free-detail">Collection completed. Thank you for using FarmXT Free Vegetables Corner.</p>' : ""}
+                ${status === "Cancelled" ? '<p class="free-detail">You cancelled this request.</p>' : ""}
+                ${canCancel ? `<div class="free-card-actions"><button type="button" class="free-btn free-btn-secondary" data-action="cancel" data-request-id="${escapeHTML(request.id)}">Cancel Request</button></div>` : ""}
+            </div></article>`;
+        }).join("");
+    }
+    function createRequest(listingId) {
+        const listing = readArray(LISTINGS_KEY).find(item => String(item.id) === String(listingId));
+        if (!listing || !isAvailable(listing)) { showMessage("This listing is no longer available. Refresh and try again.", true); renderListings(); return; }
+        const input = document.querySelector('[data-quantity-for="' + CSS.escape(String(listingId)) + '"]');
+        const quantity = input ? Number(input.value) : NaN;
+        if (!Number.isFinite(quantity) || quantity <= 0) { showMessage("Enter a valid quantity greater than zero.", true); return; }
+        if (quantity > Number(listing.quantity)) { showMessage("Requested quantity cannot exceed the available quantity.", true); return; }
+        const requests = readArray(REQUESTS_KEY);
+        const duplicate = requests.some(request => requestBelongsToCurrent(request) && String(request.listingId) === String(listingId) && request.status === "Pending");
+        if (duplicate) { showMessage("You already have a pending request for this listing.", true); return; }
+        const newRequest = {
+            id: "FVR_" + Date.now() + "_" + Math.random().toString(36).slice(2,8), listingId: listing.id,
+            vegetableName: listing.vegetableName || listing.name || "Free vegetables",
+            requesterRole: role, requesterId: currentId, requesterName: currentName,
+            quantity, unit: listing.unit || "", status: "Pending", createdAt: Date.now(), createdDate: new Date().toISOString().slice(0,10)
+        };
+        if (role === "Client") { newRequest.clientId = currentId; newRequest.clientName = currentName; }
+        else { newRequest.bulkBuyerId = currentId; newRequest.bulkBuyerName = currentName; }
+        requests.push(newRequest);
+        if (saveArray(REQUESTS_KEY, requests)) { showMessage("Your request has been submitted. Track it under My Requests.", false); renderBuyerRequests(); }
+    }
+    function cancelBuyerRequest(requestId) {
+        const requests = readArray(REQUESTS_KEY);
+        const index = requests.findIndex(request => String(request.id) === String(requestId) && requestBelongsToCurrent(request));
+        if (index < 0) { showMessage("Request not found.", true); return; }
+        if (!["Pending", "Accepted"].includes(requests[index].status)) { showMessage("Only Pending or Accepted requests can be cancelled.", true); return; }
+        if (!confirm("Are you sure you want to cancel this request?")) return;
+        const request = requests[index];
+        // If an accepted request is cancelled before collection, return its quantity to the farmer's listing.
+        if (request.status === "Accepted") {
+            const listings = readArray(LISTINGS_KEY);
+            const listingIndex = listings.findIndex(item => String(item.id) === String(request.listingId));
+            if (listingIndex >= 0) {
+                const currentQuantity = Number(listings[listingIndex].quantity) || 0;
+                const returnedQuantity = Number(request.quantity) || 0;
+                listings[listingIndex].quantity = Number((currentQuantity + returnedQuantity).toFixed(3));
+                listings[listingIndex].status = listings[listingIndex].quantity > 0 ? "Available" : "Unavailable";
+                listings[listingIndex].updatedAt = new Date().toISOString();
+                if (!saveArray(LISTINGS_KEY, listings)) return;
+            }
+        }
+        requests[index] = {...request, status:"Cancelled", cancelledAt:Date.now()};
+        if (saveArray(REQUESTS_KEY, requests)) { showMessage("Your request has been cancelled. Any accepted quantity has been returned to the listing.", false); renderListings(); renderBuyerRequests(); }
+    }
+    if (role !== "Farmer") {
+        $("availableFreeVegetables").addEventListener("click", event => {
+            const button = event.target.closest('button[data-action="request"]'); if (button) createRequest(button.dataset.listingId);
+        });
+        $("myFreeVegetableRequests").addEventListener("click", event => {
+            const button = event.target.closest('button[data-action="cancel"]'); if (button) cancelBuyerRequest(button.dataset.requestId);
+        });
+        renderListings(); renderBuyerRequests();
+    }
+
+    // FARMER VIEW: create, edit, remove listings and review requests from both buyer roles.
+    if (role === "Farmer") {
+        const freeForm = $("freeVegetableForm"), imageInput = $("freeVegetableImage"), imagePreview = $("freeVegetableImagePreview"), formMessage = $("freeVegetableFormMessage"), submitButton = $("freeVegetableSubmit"), cancelEdit = $("cancelFreeVegetableEdit");
+        let editingId = null, selectedImage = "";
+        function formMsg(message, error=false) { formMessage.textContent = message; formMessage.style.color = error ? "#fecaca" : "#bbf7d0"; }
+        function resetForm() { freeForm.reset(); editingId = null; selectedImage = ""; imageInput.required = true; imagePreview.innerHTML = ""; submitButton.textContent = "Post Listing"; $("freeFormTitle").textContent = "Post Free Vegetables"; cancelEdit.hidden = true; formMsg(""); }
+        imageInput.addEventListener("change", function () {
+            const file = this.files && this.files[0]; if (!file) return;
+            if (!["image/jpeg","image/png","image/webp"].includes(file.type)) { this.value=""; selectedImage=""; imagePreview.innerHTML=""; formMsg("Choose a JPG, PNG, or WebP image.",true); return; }
+            if (file.size > 2*1024*1024) { this.value=""; selectedImage=""; imagePreview.innerHTML=""; formMsg("The image must be 2 MB or smaller.",true); return; }
+            const reader = new FileReader();
+            reader.onload = () => { selectedImage = String(reader.result || ""); imagePreview.innerHTML = `<img src="${escapeHTML(selectedImage)}" alt="Selected vegetable preview" style="max-width:180px;max-height:140px;object-fit:cover;border-radius:12px;margin-top:10px;">`; formMsg("Image selected successfully."); };
+            reader.onerror = () => { selectedImage=""; formMsg("Could not read the image. Please try another.",true); };
+            reader.readAsDataURL(file);
+        });
+        freeForm.addEventListener("submit", event => {
+            event.preventDefault();
+            const name=$("freeVegetableName").value.trim(), quantity=Number($("freeVegetableQuantity").value), unit=$("freeVegetableUnit").value, pickupLocation=$("freeVegetablePickup").value.trim(), pickupDate=$("freeVegetableDate").value, pickupTime=$("freeVegetableTime").value;
+            if (!name || !Number.isFinite(quantity) || quantity<=0 || !pickupLocation || !pickupDate || !pickupTime) { formMsg("Please complete all required fields correctly.",true); return; }
+            const today=new Date(); today.setHours(0,0,0,0); const selectedDate=new Date(pickupDate+"T00:00:00");
+            if (Number.isNaN(selectedDate.getTime()) || selectedDate<today) { formMsg("Please choose today or a future pickup date.",true); return; }
+            const listings=readArray(LISTINGS_KEY), isEditing=editingId!==null;
+            const existing=isEditing ? listings.find(item=>String(item.id)===String(editingId)&&String(item.farmerId)===currentId) : null;
+            if (isEditing && !existing) { formMsg("Your listing could not be found.",true); return; }
+            const image=selectedImage || (existing ? existing.image : "");
+            if (!image) { formMsg("Please select a vegetable image.",true); return; }
+            const listing={id:isEditing?existing.id:"FREE_"+Date.now()+"_"+Math.random().toString(36).slice(2,8), farmerId:currentId, farmerName:currentName, vegetableName:name, quantity, unit, pickupLocation, pickupDate, pickupTime, image, status:quantity>0?"Available":"Unavailable", createdAt:isEditing?existing.createdAt:new Date().toISOString(), updatedAt:new Date().toISOString()};
+            const updated=isEditing?listings.map(item=>String(item.id)===String(existing.id)&&String(item.farmerId)===currentId?{...existing,...listing}:item):[listing,...listings];
+            if (!saveArray(LISTINGS_KEY,updated)) return;
+            resetForm(); renderFarmerListings(); renderFarmerRequests(); formMsg(isEditing?"Listing updated successfully.":"Free vegetables posted successfully.");
+        });
+        function renderFarmerListings() {
+            const container=$("farmerFreeVegetableListings"), listings=readArray(LISTINGS_KEY).filter(item=>String(item.farmerId)===currentId);
+            if (!listings.length) { container.innerHTML="<p>You have not posted any free vegetables yet.</p>"; return; }
+            container.innerHTML=listings.map(item=>`<article class="card" style="margin:12px 0;padding:16px;">${item.image?`<img src="${escapeHTML(item.image)}" alt="${escapeHTML(item.vegetableName)}" style="width:140px;height:110px;object-fit:cover;border-radius:10px;">`:""}<h3>${escapeHTML(item.vegetableName)}</h3><p><strong>Remaining:</strong> ${escapeHTML(item.quantity)} ${escapeHTML(item.unit)}</p><p><strong>Pickup:</strong> ${escapeHTML(item.pickupLocation)}</p><p><strong>Date:</strong> ${escapeHTML(formatDate(item.pickupDate))}</p><p><strong>Time:</strong> ${escapeHTML(item.pickupTime || "Not specified")}</p><p><strong>Status:</strong> ${escapeHTML(item.status||"Available")}</p><button type="button" class="btn" data-free-action="edit" data-free-id="${escapeHTML(item.id)}">Edit</button> <button type="button" class="btn secondary" data-free-action="delete" data-free-id="${escapeHTML(item.id)}">Remove</button></article>`).join("");
+        }
+        function renderFarmerRequests() {
+            const container=$("farmerFreeVegetableRequests"), myListings=readArray(LISTINGS_KEY).filter(item=>String(item.farmerId)===currentId), ids=new Set(myListings.map(item=>String(item.id))), requests=readArray(REQUESTS_KEY).filter(request=>ids.has(String(request.listingId)));
+            if (!requests.length) { container.innerHTML="<p>No Client or Bulk Buyer requests yet.</p>"; return; }
+            container.innerHTML=requests.map(request=>{ const listing=myListings.find(item=>String(item.id)===String(request.listingId)), status=request.status||"Pending", pending=status==="Pending", accepted=status==="Accepted"; const requesterRole=request.requesterRole || (request.bulkBuyerId!=null?"Bulk Buyer":"Client"); const requesterName=request.requesterName || (requesterRole==="Bulk Buyer"?request.bulkBuyerName:request.clientName) || requesterRole; return `<article class="card" style="margin:12px 0;padding:16px;"><h3>${escapeHTML(listing?listing.vegetableName:"Vegetable listing")}</h3><p><strong>Requested by:</strong> ${escapeHTML(requesterRole)} — ${escapeHTML(requesterName)}</p><p><strong>Requested:</strong> ${escapeHTML(request.quantity)} ${escapeHTML(request.unit||(listing&&listing.unit)||"")}</p><p><strong>Status:</strong> ${escapeHTML(status)}</p>${accepted?`<div class="free-pickup-details" style="margin:12px 0;padding:12px;border-radius:10px;background:rgba(168,85,247,.12);"><strong>Pickup arrangement</strong><p>Location: ${escapeHTML(listing.pickupLocation||"Not specified")}</p><p>Date: ${escapeHTML(formatDate(listing.pickupDate))}</p><p>Time: ${escapeHTML(listing.pickupTime || "Not specified")}</p><p>The buyer should visit this location on the pickup date to collect the approved quantity.</p></div><button type="button" class="btn" data-free-action="collected" data-free-request-id="${escapeHTML(request.id)}">Mark Collected</button>`:""}${status==="Collected"?'<p style="color:#16a34a;"><strong>Collection completed.</strong></p>':""}${pending?`<button type="button" class="btn" data-free-action="accept" data-free-request-id="${escapeHTML(request.id)}">Accept</button> <button type="button" class="btn secondary" data-free-action="reject" data-free-request-id="${escapeHTML(request.id)}">Reject</button>`:""}</article>`; }).join("");
+        }
+        function editListing(id) {
+            const item=readArray(LISTINGS_KEY).find(entry=>String(entry.id)===String(id)&&String(entry.farmerId)===currentId); if(!item)return;
+            editingId=item.id; selectedImage=""; $("freeVegetableName").value=item.vegetableName||""; $("freeVegetableQuantity").value=item.quantity; $("freeVegetableUnit").value=item.unit||"kg"; $("freeVegetablePickup").value=item.pickupLocation||""; $("freeVegetableDate").value=item.pickupDate||""; $("freeVegetableTime").value=item.pickupTime||""; imageInput.value=""; imageInput.required=false;
+            imagePreview.innerHTML=item.image?`<p>Current image (choose a new file to replace it):</p><img src="${escapeHTML(item.image)}" alt="Current vegetable" style="max-width:180px;max-height:140px;object-fit:cover;border-radius:12px;">`:"";
+            $("freeFormTitle").textContent="Edit Free Vegetable Listing"; submitButton.textContent="Save Changes"; cancelEdit.hidden=false; formMsg(""); $("freeVegetablesDashboard").scrollIntoView({behavior:"smooth"});
+        }
+        cancelEdit.addEventListener("click",resetForm);
+        $("freeVegetablesDashboard").addEventListener("click",event=>{
+            const button=event.target.closest("button[data-free-action]"); if(!button)return; const action=button.dataset.freeAction, id=button.dataset.freeId, requestId=button.dataset.freeRequestId;
+            if(action==="edit"){editListing(id);return;}
+            if(action==="delete") { const listings=readArray(LISTINGS_KEY), item=listings.find(entry=>String(entry.id)===String(id)&&String(entry.farmerId)===currentId); if(!item)return; if(!confirm("Remove this free vegetable listing?"))return; if(saveArray(LISTINGS_KEY,listings.filter(entry=>String(entry.id)!==String(id)))){renderFarmerListings();renderFarmerRequests();if(String(editingId)===String(id))resetForm();} return; }
+            const requests=readArray(REQUESTS_KEY), request=requests.find(item=>String(item.id)===String(requestId)); if(!request)return; const listings=readArray(LISTINGS_KEY), index=listings.findIndex(item=>String(item.id)===String(request.listingId)&&String(item.farmerId)===currentId); if(index<0){showMessage("The related listing could not be found.",true);return;}
+            if(action==="accept"){if(request.status!=="Pending")return;const qty=Number(request.quantity), available=Number(listings[index].quantity);if(!Number.isFinite(qty)||qty<=0||qty>available){showMessage("There is not enough quantity available to accept this request.",true);return;}if(!confirm("Accept this request? The available quantity will decrease."))return;listings[index].quantity=Number((available-qty).toFixed(3));listings[index].status=listings[index].quantity>0?"Available":"Unavailable";request.status="Accepted";request.acceptedAt=new Date().toISOString();}
+            else if(action==="reject"){if(request.status!=="Pending")return;request.status="Rejected";request.rejectedAt=new Date().toISOString();}
+            else if(action==="collected"){if(request.status!=="Accepted")return;if(!confirm("Confirm that the vegetables have been collected?"))return;request.status="Collected";request.collectedAt=new Date().toISOString();} else return;
+            if(!saveArray(LISTINGS_KEY,listings))return; if(!saveArray(REQUESTS_KEY,requests))return; renderFarmerListings();renderFarmerRequests();
+        });
+        $("freeVegetableDate").min=new Date().toLocaleDateString("en-CA");
+        renderFarmerListings(); renderFarmerRequests();
+    }
+
+    $("freeLogout").addEventListener("click", event=>{
+        event.preventDefault();
+        const sessionKey = role === "Farmer" ? "currentFarmer" : role === "Client" ? "currentClient" : "currentBulkBuyer";
+        [sessionKey,"userType","selectedProduct"].forEach(key=>localStorage.removeItem(key));
+        window.location.href="final.html";
+    });
+})();
+</script>
+<script src="backend/frontend-api.js"></script>
+<script src="farmxt-auth.js"></script>
+<script src="farmxt-features.js"></script>
+<script src="chatbot.js"></script>
+</body>
+</html>

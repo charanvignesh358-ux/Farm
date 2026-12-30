@@ -1,0 +1,258 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Farmer Login | FarmXT</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="page-farmer_login">
+
+<div class="login-box">
+
+    <img src="logo.jpg" class="logo" alt="FarmXT Logo">
+
+    <h2>👨‍🌾 Farmer Login</h2>
+
+    <p class="subtitle">Login using Mobile OTP</p>
+
+    <form id="loginForm">
+
+        <label for="mobile">Mobile Number</label>
+
+        <input
+            type="tel"
+            id="mobile"
+            name="mobile"
+            placeholder="Enter 10-digit Mobile Number"
+            maxlength="10"
+            minlength="10"
+            pattern="[0-9]{10}"
+            inputmode="numeric"
+            autocomplete="tel-national"
+            required
+        >
+
+        <button type="button" id="sendOtp">
+            Send OTP
+        </button>
+
+        <div id="otpSection" style="display: none;">
+
+            <label for="otp">Enter OTP</label>
+
+            <input
+                type="text"
+                id="otp"
+                name="otp"
+                maxlength="6"
+                pattern="[0-9]{6}"
+                inputmode="numeric"
+                placeholder="Enter 6-digit OTP"
+                required
+            >
+
+            <div class="timer" id="timer"></div>
+
+            <button type="submit">
+                Verify OTP &amp; Login
+            </button>
+
+        </div>
+
+    </form>
+
+    <div class="links">
+
+        <p>
+            New Farmer?
+            <a href="farmer_sign_up.html">Create Account</a>
+        </p>
+
+        <p>
+            <a href="final.html">🏠 Back to Home</a>
+        </p>
+
+    </div>
+
+</div>
+
+<script>
+let generatedOTP = "";
+let seconds = 30;
+let timer;
+
+/* ALLOW ONLY 10 DIGITS IN MOBILE NUMBER */
+
+const mobileInput = document.getElementById("mobile");
+
+mobileInput.addEventListener("input", function () {
+    this.value = this.value.replace(/[^0-9]/g, "").slice(0, 10);
+});
+
+/* ALLOW ONLY 6 DIGITS IN OTP */
+
+const otpInput = document.getElementById("otp");
+
+otpInput.addEventListener("input", function () {
+    this.value = this.value.replace(/[^0-9]/g, "").slice(0, 6);
+});
+
+/* SEND OTP */
+
+document.getElementById("sendOtp").addEventListener("click", function () {
+
+    const mobile = mobileInput.value.trim();
+
+    /* Validate exactly 10 digits */
+
+    if (!/^[0-9]{10}$/.test(mobile)) {
+        alert("Please enter exactly 10 digits for the mobile number.");
+        mobileInput.focus();
+        return;
+    }
+
+    /* Get ALL registered farmers */
+
+    const farmers = JSON.parse(
+        localStorage.getItem("farmxtFarmers")
+    ) || [];
+
+    /* Find farmer using mobile number */
+
+    const farmer = farmers.find(
+        f => String(f.mobile).trim() === mobile
+    );
+
+    /* Farmer not registered */
+
+    if (!farmer) {
+        alert("This mobile number is not registered. Please sign up first.");
+        return;
+    }
+
+    /* Clear any previous timer */
+
+    clearInterval(timer);
+
+    /* Generate Demo OTP */
+
+    generatedOTP = Math.floor(
+        100000 + Math.random() * 900000
+    ).toString();
+
+    alert("Demo OTP: " + generatedOTP);
+
+    otpInput.value = "";
+    document.getElementById("otpSection").style.display = "block";
+
+    this.disabled = true;
+
+    /* Start timer */
+
+    seconds = 30;
+
+    document.getElementById("timer").textContent =
+        "Resend OTP in " + seconds + " sec";
+
+    timer = setInterval(function () {
+
+        seconds--;
+
+        document.getElementById("timer").textContent =
+            "Resend OTP in " + seconds + " sec";
+
+        if (seconds <= 0) {
+            clearInterval(timer);
+            generatedOTP = "";
+
+            document.getElementById("sendOtp").disabled = false;
+
+            document.getElementById("timer").textContent =
+                "You can resend OTP now.";
+        }
+
+    }, 1000);
+
+});
+
+/* VERIFY OTP */
+
+document.getElementById("loginForm").addEventListener("submit", function (e) {
+
+    e.preventDefault();
+
+    const mobile = mobileInput.value.trim();
+    const enteredOTP = otpInput.value.trim();
+
+    /* Validate mobile number again */
+
+    if (!/^[0-9]{10}$/.test(mobile)) {
+        alert("Please enter exactly 10 digits for the mobile number.");
+        mobileInput.focus();
+        return;
+    }
+
+    /* Validate OTP */
+
+    if (!/^[0-9]{6}$/.test(enteredOTP)) {
+        alert("Please enter a valid 6-digit OTP.");
+        otpInput.focus();
+        return;
+    }
+
+    if (!generatedOTP || enteredOTP !== generatedOTP) {
+        alert("Invalid OTP or OTP expired. Please request a new OTP.");
+        return;
+    }
+
+    /* Get ALL farmers */
+
+    const farmers = JSON.parse(
+        localStorage.getItem("farmxtFarmers")
+    ) || [];
+
+    /* Find logged-in farmer */
+
+    const farmer = farmers.find(
+        f => String(f.mobile).trim() === mobile
+    );
+
+    if (!farmer) {
+        alert("Farmer account not found.");
+        return;
+    }
+
+    /* Stop timer and invalidate OTP */
+
+    clearInterval(timer);
+    generatedOTP = "";
+
+    /* Store user type */
+
+    localStorage.setItem("userType", "Farmer");
+
+    /* Store CURRENT logged-in farmer */
+
+    localStorage.setItem(
+        "currentFarmer",
+        JSON.stringify(farmer)
+    );
+
+    alert("Farmer Login Successful!");
+
+    window.location.href = "farmer_dashboard.html";
+
+});
+</script>
+<script src="backend/frontend-api.js"></script>
+<script src="farmxt-auth.js"></script>
+<script src="chatbot.js"></script>
+</body>
+</html>

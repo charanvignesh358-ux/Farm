@@ -1,0 +1,626 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>My Orders | FarmXT</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="page-my_orders">
+
+    <header class="container">
+        <a href="client_dashboard.html" aria-label="Back to client dashboard">
+            <img src="logo.jpg" class="logo" alt="FarmXT logo">
+        </a>
+        <h1>📦 My Orders</h1>
+        <a href="market_place.html">Marketplace</a>
+    </header>
+
+    <main class="container">
+        <div class="search-box">
+            <input
+                type="search"
+                id="searchOrder"
+                placeholder="🔍 Search by Product Name or Order ID"
+                aria-label="Search orders"
+            >
+        </div>
+
+        <p id="orderCount" aria-live="polite"></p>
+
+        <div id="ordersContainer" aria-live="polite">
+            <p>Loading your orders...</p>
+        </div>
+    </main>
+
+    <footer class="container">
+        © <span id="year"></span> FarmXT | My Orders
+    </footer>
+
+<script>
+"use strict";
+
+/* =====================================
+   CONFIGURATION
+===================================== */
+
+const ORDER_STORAGE_KEYS = [
+    "farmxtOrders",
+    "orders",
+    "farmxt_orders"
+];
+
+const ordersContainer = document.getElementById("ordersContainer");
+const searchInput = document.getElementById("searchOrder");
+const orderCount = document.getElementById("orderCount");
+
+document.getElementById("year").textContent =
+    new Date().getFullYear();
+
+let currentClient = null;
+let storageKey = "farmxtOrders";
+let allOrders = [];
+let clientOrders = [];
+
+/* =====================================
+   LOCALSTORAGE HELPERS
+===================================== */
+
+function readStorage(key) {
+    try {
+        const value = localStorage.getItem(key);
+
+        if (value === null) return null;
+
+        return JSON.parse(value);
+    } catch (error) {
+        console.error("Unable to read " + key, error);
+        return null;
+    }
+}
+
+function getOrderStorage() {
+    let firstValidKey = null;
+    let firstValidOrders = null;
+
+    for (const key of ORDER_STORAGE_KEYS) {
+        const data = readStorage(key);
+
+        if (Array.isArray(data)) {
+            if (firstValidKey === null) {
+                firstValidKey = key;
+                firstValidOrders = data;
+            }
+
+            if (data.length > 0) {
+                return {
+                    key: key,
+                    orders: data
+                };
+            }
+        }
+    }
+
+    return {
+        key: firstValidKey || "farmxtOrders",
+        orders: firstValidOrders || []
+    };
+}
+
+function saveOrders(orders) {
+    try {
+        localStorage.setItem(storageKey, JSON.stringify(orders));
+        return true;
+    } catch (error) {
+        console.error("Unable to save orders:", error);
+        alert("Unable to save the changes. Please check your browser storage.");
+        return false;
+    }
+}
+
+/* =====================================
+   CURRENT CUSTOMER
+===================================== */
+
+function getCurrentClient() {
+    const client = readStorage("currentClient");
+
+    if (!client || typeof client !== "object" || !client.id) {
+        return null;
+    }
+
+    return client;
+}
+
+/* =====================================
+   ORDER FIELD HELPERS
+===================================== */
+
+function getOrderId(order) {
+    return order.id ??
+        order.orderId ??
+        order.orderID ??
+        order.order_id ??
+        "";
+}
+
+function getProductName(order) {
+    const product = order.product;
+    const crop = order.crop;
+
+    if (typeof order.productName === "string") {
+        return order.productName;
+    }
+
+    if (typeof order.cropName === "string") {
+        return order.cropName;
+    }
+
+    if (product && typeof product === "object") {
+        return product.name ?? product.productName ?? "Product";
+    }
+
+    if (crop && typeof crop === "object") {
+        return crop.name ?? crop.cropName ?? "Product";
+    }
+
+    if (typeof product === "string") return product;
+    if (typeof crop === "string") return crop;
+
+    return "Product";
+}
+
+function getQuantity(order) {
+    const quantity = order.quantity ?? order.orderQuantity;
+
+    if (quantity === undefined || quantity === null || quantity === "") {
+        return "Not specified";
+    }
+
+    const unit = order.unit ?? order.quantityUnit ?? "";
+
+    return String(quantity) + (unit ? " " + unit : "");
+}
+
+function getAmount(order) {
+    const amount =
+        order.totalAmount ??
+        order.totalPrice ??
+        order.amount ??
+        order.total ??
+        order.price;
+
+    if (amount === undefined || amount === null || amount === "") {
+        return "Not specified";
+    }
+
+    const number = Number(amount);
+
+    return Number.isFinite(number)
+        ? "₹" + number.toLocaleString("en-IN")
+        : "Not specified";
+}
+
+function getOrderDate(order) {
+    const value =
+        order.orderDate ??
+        order.createdAt ??
+        order.date;
+
+    if (!value) return "Not specified";
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+        return String(value);
+    }
+
+    return date.toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric"
+    });
+}
+
+function getStatus(order) {
+    return String(
+        order.status ??
+        order.orderStatus ??
+        order.deliveryStatus ??
+        "Pending"
+    );
+}
+
+function getStatusClass(status) {
+    const value = status.toLowerCase();
+
+    if (value.includes("deliver") || value === "completed") {
+        return "delivered";
+    }
+
+    if (value.includes("cancel")) {
+        return "cancelled";
+    }
+
+    if (value.includes("transit") || value.includes("dispatch")) {
+        return "in-transit";
+    }
+
+    if (value.includes("prepar") || value.includes("process")) {
+        return "preparing";
+    }
+
+    if (value.includes("confirm")) {
+        return "confirmed";
+    }
+
+    return "pending";
+}
+
+function getProductImage(order) {
+    const product = order.product;
+    const crop = order.crop;
+
+    const image =
+        order.productImage ??
+        order.imageUrl ??
+        order.image ??
+        (product && typeof product === "object" ? product.image : "") ??
+        (crop && typeof crop === "object" ? crop.image : "");
+
+    if (typeof image !== "string" || !image.trim()) {
+        return "";
+    }
+
+    const value = image.trim();
+
+    if (/^javascript:/i.test(value) || /^vbscript:/i.test(value)) {
+        return "";
+    }
+
+    if (/^data:/i.test(value)) {
+        return /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(value)
+            ? value
+            : "";
+    }
+
+    if (/^[a-z][a-z0-9+.-]*:/i.test(value) &&
+        !/^https?:\/\//i.test(value)) {
+        return "";
+    }
+
+    return value;
+}
+
+/* =====================================
+   ORDER OWNERSHIP
+===================================== */
+
+function belongsToClient(order, client) {
+    if (!order || typeof order !== "object" || !client) {
+        return false;
+    }
+
+    const ownerId =
+        order.clientId ??
+        order.customerId ??
+        order.userId ??
+        order.buyerId ??
+        (order.client && order.client.id) ??
+        (order.customer && order.customer.id) ??
+        (order.user && order.user.id) ??
+        (order.buyer && order.buyer.id);
+
+    return ownerId !== undefined &&
+        ownerId !== null &&
+        String(ownerId) === String(client.id);
+}
+
+/* =====================================
+   SAFE DOM HELPERS
+===================================== */
+
+function createElement(tag, className, text) {
+    const element = document.createElement(tag);
+
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = String(text);
+
+    return element;
+}
+
+function addDetail(container, label, value) {
+    const paragraph = document.createElement("p");
+
+    const strong = createElement("strong", "", label + ": ");
+    paragraph.appendChild(strong);
+    paragraph.appendChild(document.createTextNode(String(value)));
+
+    container.appendChild(paragraph);
+}
+
+function createActionButton(label, action, orderId, className) {
+    const button = createElement("button", className, label);
+
+    button.type = "button";
+    button.dataset.action = action;
+    button.dataset.orderId = String(orderId);
+
+    return button;
+}
+
+/* =====================================
+   EMPTY STATE
+===================================== */
+
+function showMessage(title, message, showMarketplace) {
+    ordersContainer.replaceChildren();
+
+    const card = createElement("div", "order-card");
+    const details = createElement("div", "order-details");
+
+    details.appendChild(createElement("h2", "", title));
+    details.appendChild(createElement("p", "", message));
+
+    if (showMarketplace) {
+        const link = createElement("a", "track-btn", "Browse Marketplace");
+        link.href = "market_place.html";
+        details.appendChild(link);
+    }
+
+    card.appendChild(details);
+    ordersContainer.appendChild(card);
+}
+
+/* =====================================
+   RENDER ORDERS
+===================================== */
+
+function renderOrders() {
+    const searchTerm = searchInput.value.trim().toLowerCase();
+
+    const filteredOrders = clientOrders.filter(order => {
+        const product = String(getProductName(order)).toLowerCase();
+        const id = String(getOrderId(order)).toLowerCase();
+
+        return product.includes(searchTerm) || id.includes(searchTerm);
+    });
+
+    orderCount.textContent =
+        "Showing " + filteredOrders.length +
+        (filteredOrders.length === 1 ? " order" : " orders");
+
+    if (filteredOrders.length === 0) {
+        showMessage(
+            searchTerm ? "No matching orders found" : "No orders yet",
+            searchTerm
+                ? "Try another product name or order ID."
+                : "Your orders will appear here after you place an order.",
+            true
+        );
+        return;
+    }
+
+    ordersContainer.replaceChildren();
+
+    filteredOrders.forEach(order => {
+        const card = createElement("div", "order-card");
+        const details = createElement("div", "order-details");
+
+        const orderId = getOrderId(order);
+        const productName = getProductName(order);
+        const status = getStatus(order);
+
+        const image = getProductImage(order);
+
+        if (image) {
+            const img = createElement("img", "product-img");
+            img.src = image;
+            img.alt = productName;
+            img.loading = "lazy";
+
+            img.addEventListener("error", function () {
+                img.replaceWith(
+                    createElement("div", "product-img-placeholder", "🌾")
+                );
+            }, { once: true });
+
+            card.appendChild(img);
+        } else {
+            card.appendChild(
+                createElement("div", "product-img-placeholder", "🌾")
+            );
+        }
+
+        details.appendChild(createElement("h2", "", productName));
+
+        addDetail(
+            details,
+            "Order ID",
+            orderId === "" ? "Not available" : orderId
+        );
+
+        addDetail(details, "Quantity", getQuantity(order));
+        addDetail(details, "Total Amount", getAmount(order));
+        addDetail(details, "Order Date", getOrderDate(order));
+
+        const statusParagraph = document.createElement("p");
+        statusParagraph.appendChild(
+            createElement("strong", "", "Status: ")
+        );
+
+        const statusBadge = createElement(
+            "span",
+            "status " + getStatusClass(status),
+            status
+        );
+
+        statusParagraph.appendChild(statusBadge);
+        details.appendChild(statusParagraph);
+
+        const buttons = createElement("div", "buttons");
+
+        buttons.appendChild(
+            createActionButton(
+                "Track Order",
+                "track",
+                orderId,
+                "track-btn"
+            )
+        );
+
+        const terminalStatus = /delivered|cancelled|completed/i.test(status);
+
+        if (!terminalStatus && orderId !== "") {
+            buttons.appendChild(
+                createActionButton(
+                    "Cancel Order",
+                    "cancel",
+                    orderId,
+                    "cancel-btn"
+                )
+            );
+        }
+
+        details.appendChild(buttons);
+        card.appendChild(details);
+        ordersContainer.appendChild(card);
+    });
+}
+
+/* =====================================
+   TRACK / CANCEL ACTIONS
+===================================== */
+
+ordersContainer.addEventListener("click", function (event) {
+    const button = event.target.closest("button[data-action]");
+
+    if (!button) return;
+
+    const action = button.dataset.action;
+    const orderId = button.dataset.orderId;
+
+    const order = clientOrders.find(item =>
+        String(getOrderId(item)) === String(orderId)
+    );
+
+    if (!order || !belongsToClient(order, currentClient)) {
+        alert("Order not found.");
+        return;
+    }
+
+    if (action === "track") {
+        try {
+            localStorage.setItem("selectedOrderId", String(orderId));
+            localStorage.setItem("selectedOrder", JSON.stringify(order));
+
+            window.location.href = "track_order.html";
+        } catch (error) {
+            console.error("Unable to save selected order:", error);
+            alert("Unable to open order tracking. Please try again.");
+        }
+
+        return;
+    }
+
+    if (action === "cancel") {
+        const status = getStatus(order);
+
+        if (/delivered|cancelled|completed/i.test(status)) {
+            alert("This order can no longer be cancelled.");
+            return;
+        }
+
+        if (!confirm("Are you sure you want to cancel this order?")) {
+            return;
+        }
+
+        const latestOrders = readStorage(storageKey);
+
+        if (!Array.isArray(latestOrders)) {
+            alert("Unable to load the latest order records.");
+            return;
+        }
+
+        const index = latestOrders.findIndex(item =>
+            String(getOrderId(item)) === String(orderId) &&
+            belongsToClient(item, currentClient)
+        );
+
+        if (index === -1) {
+            alert("Order could not be found in storage.");
+            return;
+        }
+
+        const latestStatus = getStatus(latestOrders[index]);
+
+        if (/delivered|cancelled|completed/i.test(latestStatus)) {
+            alert("This order can no longer be cancelled.");
+            initializeOrdersPage();
+            return;
+        }
+
+        /*
+         * Update the existing status field when possible.
+         * Otherwise use "status".
+         */
+        if (Object.prototype.hasOwnProperty.call(latestOrders[index], "orderStatus")) {
+            latestOrders[index].orderStatus = "Cancelled";
+        } else if (Object.prototype.hasOwnProperty.call(latestOrders[index], "deliveryStatus")) {
+            latestOrders[index].deliveryStatus = "Cancelled";
+        } else {
+            latestOrders[index].status = "Cancelled";
+        }
+
+        if (!saveOrders(latestOrders)) return;
+
+        allOrders = latestOrders;
+        clientOrders = allOrders.filter(item =>
+            belongsToClient(item, currentClient)
+        );
+
+        renderOrders();
+        alert("Order cancellation saved.");
+    }
+});
+
+/* =====================================
+   SEARCH
+===================================== */
+
+searchInput.addEventListener("input", renderOrders);
+
+/* =====================================
+   INITIALIZE
+===================================== */
+
+function initializeOrdersPage() {
+    currentClient = getCurrentClient();
+
+    if (!currentClient) {
+        window.location.replace("client_login.html");
+        return;
+    }
+
+    const stored = getOrderStorage();
+
+    storageKey = stored.key;
+    allOrders = stored.orders;
+
+    clientOrders = allOrders.filter(order =>
+        belongsToClient(order, currentClient)
+    );
+
+    renderOrders();
+}
+
+initializeOrdersPage();
+</script>
+<script src="chatbot.js"></script>
+</body>
+</html>
